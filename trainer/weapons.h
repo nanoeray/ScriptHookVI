@@ -1,0 +1,38 @@
+// Weapon spec names of title build 930.048.020 (the game identifies a weapon variant by joaat(spec name)).
+// Generated list; only a few are confirmed by recorded native calls, the rest come from the names database.
+#pragma once
+
+static const char* const g_weaponSpecs[] = {
+    "weaponspec_autorifle_assault_default", "weaponspec_autorifle_assault_short", "weaponspec_autorifle_battle_default",
+    "weaponspec_autorifle_bullpup_default", "weaponspec_autorifle_carbine_default", "weaponspec_autorifle_special_arcade_topdown",
+    "weaponspec_autorifle_special_default", "weaponspec_heavy_combatmg_default", "weaponspec_heavy_gpmg_default",
+    "weaponspec_launched_compactgl_default", "weaponspec_launched_grenade_default", "weaponspec_launched_rpg_default",
+    "weaponspec_launched_rpg_homing", "weaponspec_launched_speargun_default", "weaponspec_melee_bat_default",
+    "weaponspec_melee_bat_metal", "weaponspec_melee_baton_default", "weaponspec_melee_crowbar_01a",
+    "weaponspec_melee_golfclub_default", "weaponspec_melee_hammer_default", "weaponspec_melee_knife_default",
+    "weaponspec_melee_knife_diver", "weaponspec_melee_knife_edc", "weaponspec_melee_knife_fixed",
+    "weaponspec_melee_knuckle_default", "weaponspec_melee_machete_default", "weaponspec_melee_pipewrench_default",
+    "weaponspec_melee_poolcue_default", "weaponspec_melee_shovel_01a", "weaponspec_melee_shovel_02a",
+    "weaponspec_melee_sledgehammer_01a", "weaponspec_melee_spade_01a", "weaponspec_melee_spade_02a",
+    "weaponspec_melee_switchblade_default", "weaponspec_pistol_civilian_default", "weaponspec_pistol_fiftycal_arcade_topdown",
+    "weaponspec_pistol_fiftycal_default", "weaponspec_pistol_military_burst", "weaponspec_pistol_military_default",
+    "weaponspec_pistol_polymer_auto", "weaponspec_pistol_polymer_default", "weaponspec_pistol_service_default",
+    "weaponspec_pistol_tactical_default", "weaponspec_proximity_mine_default", "weaponspec_revolver_civilian_default",
+    "weaponspec_revolver_compact_default", "weaponspec_revolver_heavy_default", "weaponspec_revolver_long_default",
+    "weaponspec_revolver_magnum_default", "weaponspec_shotgun_assault_arcade_topdown", "weaponspec_shotgun_assault_default",
+    "weaponspec_shotgun_auto_default", "weaponspec_shotgun_combat_default", "weaponspec_shotgun_double_default",
+    "weaponspec_shotgun_double_short", "weaponspec_shotgun_pumpaction_default", "weaponspec_shotgun_pumpaction_short",
+    "weaponspec_shotgun_sbs_default", "weaponspec_shotgun_sbs_short", "weaponspec_shotgun_semiauto_default",
+    "weaponspec_shotgun_semiauto_short", "weaponspec_smg_assault_default", "weaponspec_smg_combatpdw_default",
+    "weaponspec_smg_compact_default", "weaponspec_smg_compact_short", "weaponspec_smg_heavy_default",
+    "weaponspec_smg_machine_default", "weaponspec_smg_micro_default", "weaponspec_smg_tactical_default",
+    "weaponspec_sniper_country_default", "weaponspec_sniper_heavy_default", "weaponspec_sniper_hunter_adv",
+    "weaponspec_sniper_hunter_default", "weaponspec_sniper_service_default", "weaponspec_special_flaregun_default",
+    "weaponspec_special_stungun_default", "weaponspec_sports_american_football_default", "weaponspec_sports_american_football_egg",
+    "weaponspec_sports_american_football_mini", "weaponspec_sports_basketball_default", "weaponspec_sports_fishingrod_default",
+    "weaponspec_sports_flying_disc_default", "weaponspec_sports_tennis_racket_default", "weaponspec_sports_volleyball_default",
+    "weaponspec_tacrifle_carbine_default", "weaponspec_tacrifle_hunting_default", "weaponspec_tacrifle_marksman_adv",
+    "weaponspec_tacrifle_marksman_default", "weaponspec_tacrifle_sporting_default", "weaponspec_thrown_bomb_default",
+    "weaponspec_thrown_flashbang_default", "weaponspec_thrown_grenade_default", "weaponspec_thrown_item_default",
+    "weaponspec_thrown_molotov_default", "weaponspec_tool_binoculars_hightech", "weaponspec_tool_flashlight_default",
+};

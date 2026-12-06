@@ -14,7 +14,7 @@ static const char* const g_langCodes[LANG_COUNT] = { "en", "tr", "de", "es", "ru
 
 enum Str {
     // pages
-    S_PAGE_PLAYER, S_PAGE_WANTED, S_PAGE_TELEPORT, S_PAGE_WORLD, S_PAGE_VEHICLE, S_PAGE_RECORD, S_PAGE_DIAG,
+    S_PAGE_PLAYER, S_PAGE_WANTED, S_PAGE_TELEPORT, S_PAGE_WORLD, S_PAGE_VEHICLE, S_PAGE_RECORD, S_PAGE_DIAG, S_PAGE_PLACES, S_PAGE_WEAPONS,
     // player
     S_HEALTH_INFO, S_HEAL, S_KEEP_HEALTH, S_GOD,
     // wanted level
@@ -22,11 +22,11 @@ enum Str {
     // teleport
     S_SHOW_POS, S_SAVE_POS, S_LOAD_POS, S_FORWARD, S_UP,
     // world
-    S_SHOW_TIME,
+    S_SHOW_TIME, S_TIME_0, S_TIME_6, S_TIME_12, S_TIME_18,
     // vehicle list: names come from the game's spec names; these are the suffixes for special variants
     S_VEH_POLICE, S_VEH_TAXI, S_VEH_LIFEGUARD,
     // record markers
-    S_MARK1, S_MARK2, S_MARK3, S_MARK4, S_MARK5, S_MARK6,
+    S_MARK1, S_MARK2, S_MARK3, S_MARK4, S_MARK5, S_MARK6, S_MARK7, S_MARK8, S_MARK9, S_MARK10,
     // diagnostics
     S_RELOAD_NATIVES,
     // menu chrome
@@ -35,7 +35,7 @@ enum Str {
     // toasts
     S_T_LOADED, S_T_MARK, S_T_MAPPED, S_T_NO_PLAYER, S_T_HEALTH, S_T_HEAL, S_T_POS, S_T_POS_SAVED, S_T_SAVE_FIRST, S_T_RETURNED,
     S_T_NO_MODEL, S_T_UNKNOWN_BUILD, S_T_REFUSED, S_T_REQUESTED, S_T_WANTED, S_T_WANTED_CLEARED, S_T_WANTED_SET, S_T_TIME,
-    S_T_NOT_MAPPED, S_T_NO_TICK,
+    S_T_NOT_MAPPED, S_T_NO_TICK, S_T_TELEPORTED, S_T_NO_PLACE, S_T_TIME_SET, S_T_WEAPON_GIVEN, S_T_WEAPON_REFUSED,
     S_COUNT
 };
 
@@ -50,6 +50,8 @@ static constexpr StrRow g_strings[] = {
     { S_PAGE_VEHICLE,  { L"SPAWN VEHICLE", L"ARAÇ ÇAĞIR", L"FAHRZEUG RUFEN", L"GENERAR VEHÍCULO", L"ВЫЗОВ ТРАНСПОРТА" } },
     { S_PAGE_RECORD,   { L"RECORD (for finding natives)", L"KAYIT (native bulmak için)", L"AUFZEICHNUNG (Natives finden)", L"REGISTRO (para encontrar natives)", L"ЗАПИСЬ (для поиска нативов)" } },
     { S_PAGE_DIAG,     { L"DIAGNOSTICS", L"TANILAMA", L"DIAGNOSE", L"DIAGNÓSTICO", L"ДИАГНОСТИКА" } },
+    { S_PAGE_PLACES,   { L"TELEPORT TO PLACE", L"YERE IŞINLAN", L"ZU ORT TELEPORTIEREN", L"TELETRANSPORTE A LUGAR", L"ТЕЛЕПОРТ В МЕСТО" } },
+    { S_PAGE_WEAPONS,  { L"GIVE WEAPON", L"SİLAH VER", L"WAFFE GEBEN", L"DAR ARMA", L"ВЫДАТЬ ОРУЖИЕ" } },
     // ---------------------------------------------------------------------------------------------- player
     { S_HEALTH_INFO,   { L"Show health", L"Can bilgisini göster", L"Gesundheit anzeigen", L"Mostrar salud", L"Показать здоровье" } },
     { S_HEAL,          { L"Refill health", L"Canı doldur", L"Gesundheit auffüllen", L"Recargar salud", L"Восстановить здоровье" } },
@@ -69,6 +71,10 @@ static constexpr StrRow g_strings[] = {
     { S_UP,            { L"3 metres up", L"3 metre yukarı", L"3 Meter nach oben", L"3 metros arriba", L"3 метра вверх" } },
     // ---------------------------------------------------------------------------------------------- world
     { S_SHOW_TIME,     { L"Show game time", L"Oyun saatini göster", L"Spielzeit anzeigen", L"Mostrar hora del juego", L"Показать игровое время" } },
+    { S_TIME_0, { L"Set time to 00:00", L"Saati 00:00 yap", L"Zeit auf 00:00 stellen", L"Poner la hora a las 00:00", L"Установить время 00:00" } },
+    { S_TIME_6, { L"Set time to 06:00", L"Saati 06:00 yap", L"Zeit auf 06:00 stellen", L"Poner la hora a las 06:00", L"Установить время 06:00" } },
+    { S_TIME_12, { L"Set time to 12:00", L"Saati 12:00 yap", L"Zeit auf 12:00 stellen", L"Poner la hora a las 12:00", L"Установить время 12:00" } },
+    { S_TIME_18, { L"Set time to 18:00", L"Saati 18:00 yap", L"Zeit auf 18:00 stellen", L"Poner la hora a las 18:00", L"Установить время 18:00" } },
     // ---------------------------------------------------------------------------------------------- vehicles
     { S_VEH_POLICE,    { L" (police)", L" (polis)", L" (Polizei)", L" (policía)", L" (полиция)" } },
     { S_VEH_TAXI,      { L" (taxi)", L" (taksi)", L" (Taxi)", L" (taxi)", L" (такси)" } },
@@ -86,6 +92,11 @@ static constexpr StrRow g_strings[] = {
                  L"5: cambié de ropa / vehículo, descripción borrada", L"5: сменил одежду / транспорт, приметы сброшены" } },
     { S_MARK6, { L"6: a vehicle arrived (garage, call-in, mission)", L"6: araç geldi (garaj, çağırma, görev aracı)", L"6: Fahrzeug ist da (Garage, Anruf, Mission)",
                  L"6: llegó un vehículo (garaje, llamada, misión)", L"6: прибыл транспорт (гараж, вызов, миссия)" } },
+    { S_MARK7, { L"7: switched character", L"7: karakter değiştirdim", L"7: Charakter gewechselt", L"7: cambié de personaje", L"7: сменил персонажа" } },
+    { S_MARK8, { L"8: the weather changed", L"8: hava değişti", L"8: das Wetter hat sich geändert", L"8: cambió el clima", L"8: погода изменилась" } },
+    { S_MARK9, { L"9: set / moved / removed a map waypoint", L"9: haritaya işaret koydum / taşıdım / kaldırdım", L"9: Wegpunkt gesetzt / verschoben / entfernt",
+                 L"9: puse / moví / quité un punto en el mapa", L"9: поставил / передвинул / убрал метку на карте" } },
+    { S_MARK10, { L"10: a person / animal appeared", L"10: bir kişi / hayvan belirdi", L"10: eine Person / ein Tier ist erschienen", L"10: apareció una persona / un animal", L"10: появился человек / животное" } },
     // ---------------------------------------------------------------------------------------------- diagnostics
     { S_RELOAD_NATIVES, { L"Reload native mappings", L"Native eşlemelerini yeniden oku", L"Native-Zuordnungen neu laden", L"Recargar asignaciones de natives", L"Перечитать сопоставления нативов" } },
     // ---------------------------------------------------------------------------------------------- menu chrome
@@ -148,6 +159,14 @@ static constexpr StrRow g_strings[] = {
     { S_T_NO_TICK,     { L"The script tick is not running yet; try again once in the game", L"Script tick henüz çalışmıyor; oyuna girince dene",
                          L"Der Script-Tick läuft noch nicht; im Spiel erneut versuchen", L"El tick de scripts aún no funciona; inténtalo ya dentro del juego",
                          L"Тик скриптов ещё не работает; попробуйте уже в игре" } },
+    { S_T_TELEPORTED,  { L"Teleported: %s", L"Işınlanıldı: %s", L"Teleportiert: %s", L"Teletransportado: %s", L"Телепорт: %s" } },
+    { S_T_NO_PLACE,    { L"%s: the game has no position for this place", L"%s: oyunda bu yerin konumu yok", L"%s: das Spiel kennt keine Position für diesen Ort",
+                         L"%s: el juego no tiene posición para este lugar", L"%s: в игре нет координат этого места" } },
+    { S_T_TIME_SET,    { L"Time set to %02d:00 (now reads %02d:%02d)", L"Saat %02d:00 yapıldı (şimdi okunan: %02d:%02d)", L"Zeit auf %02d:00 gesetzt (jetzt: %02d:%02d)",
+                         L"Hora puesta a las %02d:00 (ahora: %02d:%02d)", L"Время установлено на %02d:00 (сейчас: %02d:%02d)" } },
+    { S_T_WEAPON_GIVEN,   { L"%s given", L"%s verildi", L"%s erhalten", L"%s entregada", L"%s выдано" } },
+    { S_T_WEAPON_REFUSED, { L"%s: not added (carry slot full or unknown weapon, step %d)", L"%s: eklenmedi (taşıma slotu dolu ya da silah bilinmiyor, adım %d)", L"%s: nicht hinzugefügt (Trageplatz voll oder Waffe unbekannt, Schritt %d)",
+                            L"%s: no añadida (ranura llena o arma desconocida, paso %d)", L"%s: не добавлено (слот занят или оружие неизвестно, шаг %d)" } },
 };
 
 // Every enum value has exactly one row, in enum order.

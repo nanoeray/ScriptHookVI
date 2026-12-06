@@ -21,7 +21,7 @@
 #include <unordered_map>
 #include "scan.h"
 
-#define SHVI_VERSION "0.7.0"
+#define SHVI_VERSION "0.8.0"
 #define EXPORT extern "C" __declspec(dllexport)
 
 typedef uint64_t u64; typedef uint8_t u8;

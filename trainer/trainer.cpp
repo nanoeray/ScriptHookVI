@@ -17,6 +17,8 @@
 #include "main.h"
 #include "lang.h"
 #include "vehicles.h"
+#include "locations.h"
+#include "weapons.h"
 
 static HMODULE g_mod;
 static wchar_t g_dir[MAX_PATH];
@@ -43,7 +45,7 @@ static int LoadNatives()
 }
 
 // ------------------------------------------------------------------------------------------ menu model
-enum { ACT_NONE, ACT_HEALTH_INFO, ACT_HEAL, ACT_SHOW_POS, ACT_SAVE_POS, ACT_LOAD_POS, ACT_FORWARD, ACT_UP, ACT_SHOW_TIME, ACT_RELOAD_NATIVES, ACT_WANTED_INFO, ACT_WANTED_CLEAR, ACT_WANTED_UP, ACT_WANTED_5, ACT_MARK1, ACT_MARK2, ACT_MARK3, ACT_MARK4, ACT_MARK5, ACT_MARK6, ACT_SPAWN };
+enum { ACT_NONE, ACT_HEALTH_INFO, ACT_HEAL, ACT_SHOW_POS, ACT_SAVE_POS, ACT_LOAD_POS, ACT_FORWARD, ACT_UP, ACT_SHOW_TIME, ACT_RELOAD_NATIVES, ACT_WANTED_INFO, ACT_WANTED_CLEAR, ACT_WANTED_UP, ACT_WANTED_5, ACT_MARK1, ACT_MARK2, ACT_MARK3, ACT_MARK4, ACT_MARK5, ACT_MARK6, ACT_MARK7, ACT_MARK8, ACT_MARK9, ACT_MARK10, ACT_SPAWN, ACT_TP_POINT, ACT_TP_PLACE, ACT_SET_TIME, ACT_GIVE_WEAPON };
 // label: a string id from lang.h, or (vehicle list) text built at run time; arg: extra value for the action
 struct Item { int label; int action; bool* toggle; const char* needs[4]; int arg; const wchar_t* text; };
 struct Page { int title; std::vector<Item> items; };
@@ -67,8 +69,14 @@ static std::vector<Page> g_pages = {
         { S_LOAD_POS, ACT_LOAD_POS, nullptr, { "PLAYER_PED_ID", "SET_ENTITY_COORDS" } },
         { S_FORWARD, ACT_FORWARD, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "SET_ENTITY_COORDS" } },
         { S_UP, ACT_UP, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "SET_ENTITY_COORDS" } } } },
+    { S_PAGE_PLACES, {} },                                     // filled by BuildPlacesPage
     { S_PAGE_WORLD, {
-        { S_SHOW_TIME, ACT_SHOW_TIME, nullptr, { "GET_CLOCK_HOURS", "GET_CLOCK_MINUTES", "GET_CLOCK_SECONDS" } } } },
+        { S_SHOW_TIME, ACT_SHOW_TIME, nullptr, { "GET_CLOCK_HOURS", "GET_CLOCK_MINUTES", "GET_CLOCK_SECONDS" } },
+        { S_TIME_0, ACT_SET_TIME, nullptr, { "GET_CLOCK_HOURS", "GET_CLOCK_MINUTES" }, 0 },
+        { S_TIME_6, ACT_SET_TIME, nullptr, { "GET_CLOCK_HOURS", "GET_CLOCK_MINUTES" }, 6 },
+        { S_TIME_12, ACT_SET_TIME, nullptr, { "GET_CLOCK_HOURS", "GET_CLOCK_MINUTES" }, 12 },
+        { S_TIME_18, ACT_SET_TIME, nullptr, { "GET_CLOCK_HOURS", "GET_CLOCK_MINUTES" }, 18 } } },
+    { S_PAGE_WEAPONS, {} },                                    // filled by BuildWeaponsPage
     { S_PAGE_VEHICLE, {} },                                    // filled by BuildVehiclePage
     { S_PAGE_RECORD, {
         { S_MARK1, ACT_MARK1, nullptr, {} },
@@ -76,7 +84,11 @@ static std::vector<Page> g_pages = {
         { S_MARK3, ACT_MARK3, nullptr, {} },
         { S_MARK4, ACT_MARK4, nullptr, {} },
         { S_MARK5, ACT_MARK5, nullptr, {} },
-        { S_MARK6, ACT_MARK6, nullptr, {} } } },
+        { S_MARK6, ACT_MARK6, nullptr, {} },
+        { S_MARK7, ACT_MARK7, nullptr, {} },
+        { S_MARK8, ACT_MARK8, nullptr, {} },
+        { S_MARK9, ACT_MARK9, nullptr, {} },
+        { S_MARK10, ACT_MARK10, nullptr, {} } } },
     { S_PAGE_DIAG, {
         { S_RELOAD_NATIVES, ACT_RELOAD_NATIVES, nullptr, {} } } },
 };
@@ -103,6 +115,33 @@ static void BuildVehiclePage()
     }
     auto& items = VehiclePage().items;
     for (int i = 0; i < n; ++i) items.push_back({ S_PAGE_VEHICLE, ACT_SPAWN, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING" }, i, labels[i].c_str() });
+}
+// "weaponspec_pistol_military_default" -> "Pistol military default"
+static std::vector<std::wstring> g_weaponLabels;
+static void BuildWeaponsPage()
+{
+    const int n = (int)(sizeof g_weaponSpecs / sizeof g_weaponSpecs[0]);
+    g_weaponLabels.reserve(n);
+    for (int i = 0; i < n; ++i) {
+        std::string s = g_weaponSpecs[i] + 11;                                    // "weaponspec_"
+        std::wstring w(s.begin(), s.end());
+        for (auto& c : w) if (c == L'_') c = L' ';
+        if (!w.empty() && w[0] >= L'a' && w[0] <= L'z') w[0] -= 32;
+        g_weaponLabels.push_back(w);
+    }
+    for (auto& p : g_pages) if (p.title == S_PAGE_WEAPONS)
+        for (int i = 0; i < n; ++i) p.items.push_back({ S_PAGE_WEAPONS, ACT_GIVE_WEAPON, nullptr, { "PLAYER_PED_ID" }, i, g_weaponLabels[i].c_str() });
+}
+// Fixed points first, then the named places (resolved by the game when one is picked).
+static const int POINT_COUNT = (int)(sizeof g_teleportPoints / sizeof g_teleportPoints[0]), PLACE_COUNT = (int)(sizeof g_placeIds / sizeof g_placeIds[0]);
+static std::vector<std::wstring> g_placeLabels;
+static void BuildPlacesPage()
+{
+    g_placeLabels.reserve(POINT_COUNT + PLACE_COUNT);
+    for (int i = 0; i < POINT_COUNT + PLACE_COUNT; ++i) { std::string s = i < POINT_COUNT ? g_teleportPoints[i].label : g_placeIds[i - POINT_COUNT].label; g_placeLabels.push_back(std::wstring(s.begin(), s.end())); }
+    for (auto& p : g_pages) if (p.title == S_PAGE_PLACES)
+        for (int i = 0; i < POINT_COUNT + PLACE_COUNT; ++i)
+            p.items.push_back({ S_PAGE_PLACES, i < POINT_COUNT ? ACT_TP_POINT : ACT_TP_PLACE, nullptr, { "PLAYER_PED_ID", "SET_ENTITY_COORDS" }, i, g_placeLabels[i].c_str() });
 }
 static const wchar_t* Label(const Item& it) { return it.text ? it.text : T(it.label); }
 static wchar_t g_toast[160]; static DWORD g_toastUntil;
@@ -219,13 +258,56 @@ static int MaxHealth(Entity e, int current)
 }
 static void SetHealth(Entity e, int hp) { invokeVoid(N("SET_ENTITY_HEALTH"), e, hp, Entity{ 0, 0 }, false, 0); }
 
+// ---- give weapon, by calling the game's own (non-script) functions.
+// The script native for this (F6B90B9A3B4F8493) ends in a script callback object a mod cannot supply, so we
+// run its two inner steps ourselves: 192da80 turns the options into a request, 192d2a0 queues it for the
+// ped's inventory. Addresses are for title build 930.048.020 and are checked before use.
+// Options (0x30 bytes, as the script passes them): +0x10 weapon spec hash, +0x18 ammo mode (1 = the amount
+// at +0x1C), +0x1C amount, +0x24 inventory slot id (0 = the game's default), +0x28 placement (0, 1 or 2).
+// The weapon goes to the ped's carried weapons; the game keeps its carry limit (e.g. two long guns), so a
+// request for a full slot is refused. Other placement values and slotid_owned_weapons_0 were tried in game
+// and did not get around that. Returns the request id, or a negative step number.
+static int GiveWeapon(Entity ped, UINT32 spec, int ammo)
+{
+    ShviStatus st = { sizeof(ShviStatus) }; shviGetStatus(&st);
+    UINT8* base = (UINT8*)st.gameBase;
+    static const UINT8 sigParse[] = { 0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x81, 0xEC, 0x28, 0x02, 0x00, 0x00 };   // 192da80
+    static const UINT8 sigGive[] = { 0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x81, 0xEC, 0xA8, 0x01, 0x00, 0x00 };                                       // 192d2a0
+    if (!base || memcmp(base + 0x192da80, sigParse, sizeof sigParse) || memcmp(base + 0x192d2a0, sigGive, sizeof sigGive)) return -100;
+    auto lockEnter = (void (*)(void*))(base + 0x4b40);
+    auto lockLeave = (void (*)(void*))(base + 0x4d9dab0);
+    auto parse = (bool (*)(void*, void*, void*))(base + 0x192da80);
+    auto give = (void (*)(void*, void*, int*, void*))(base + 0x192d2a0);
+    struct alignas(32) Block { UINT8 raw[0x140]; };
+    static Block opts, out, req, res, who;
+    memset(&opts, 0, sizeof opts); memset(&out, 0, sizeof out); memset(&req, 0, sizeof req); memset(&res, 0, sizeof res);
+    memcpy(who.raw, &ped, 16);
+    memcpy(opts.raw + 0x10, &spec, 4);
+    int mode = 1; memcpy(opts.raw + 0x18, &mode, 4); memcpy(opts.raw + 0x1C, &ammo, 4);
+    UINT64 tag = 0xA1212100; memcpy(out.raw + 0x78, &tag, 8);                    // as the native prepares it
+    int result, other = -1;
+    lockEnter(base + 0xaad44e0);
+    if (!parse(who.raw, opts.raw, out.raw)) result = -11;
+    else if (out.raw[0] == 1) result = -12;                                    // a variant the native handles separately
+    else {
+        req.raw[0] = out.raw[0];
+        memcpy(req.raw + 0x28, out.raw + 0x28, 0x5B);
+        int none = -1; memcpy(res.raw, &none, 4);
+        give(res.raw, who.raw, &other, req.raw);
+        memcpy(&result, res.raw, 4);
+        if (result <= 0) result = -13;                                          // 0 / -1: the inventory did not take it
+    }
+    lockLeave(base + 0xaad44e0);
+    return result;
+}
+
 static void DoAction(int a, int arg = 0)
 {
     wchar_t b[160];
-    if (a >= ACT_MARK1 && a <= ACT_MARK6) { shviMark(a - ACT_MARK1 + 1); swprintf(b, 160, T(S_T_MARK), a - ACT_MARK1 + 1); Toast(b); return; }
+    if (a >= ACT_MARK1 && a <= ACT_MARK10) { shviMark(a - ACT_MARK1 + 1); swprintf(b, 160, T(S_T_MARK), a - ACT_MARK1 + 1); Toast(b); return; }
     if (a == ACT_RELOAD_NATIVES) { swprintf(b, 160, T(S_T_MAPPED), LoadNatives()); Toast(b); return; }
     Entity ped = N("PLAYER_PED_ID") ? Player() : Entity{ 0, 0 };
-    if (a != ACT_SHOW_TIME && !ped.valid()) { Toast(T(S_T_NO_PLAYER)); return; }
+    if (a != ACT_SHOW_TIME && a != ACT_SET_TIME && !ped.valid()) { Toast(T(S_T_NO_PLAYER)); return; }
     switch (a) {
     case ACT_HEALTH_INFO: {
         int hp = invoke<int>(N("GET_ENTITY_HEALTH"), ped);
@@ -279,6 +361,29 @@ static void DoAction(int a, int arg = 0)
         int now = N("GET_PED_WANTED_LEVEL") ? invoke<int>(N("GET_PED_WANTED_LEVEL"), ped) : 0, want = a == ACT_WANTED_5 ? 5 : (now < 5 ? now + 1 : 5);
         invokeVoid(N("SET_PED_WANTED_LEVEL"), ped, want);
         swprintf(b, 160, T(S_T_WANTED_SET), now, want, N("GET_PED_WANTED_LEVEL") ? invoke<int>(N("GET_PED_WANTED_LEVEL"), ped) : -1); Toast(b, 6000); break; }
+    case ACT_TP_POINT: case ACT_TP_PLACE: {
+        const wchar_t* name = g_placeLabels[arg].c_str();
+        Vector3 v = { 0, 0, 0, 0 };
+        if (a == ACT_TP_POINT) { const TeleportPoint& p = g_teleportPoints[arg]; v.x = p.x; v.y = p.y; v.z = p.z; }
+        else v = invoke<Vector3>(0x46672075B8E14E2Eull, (DWORD)g_placeIds[arg - POINT_COUNT].id);      // place id -> world position
+        char line[200]; sprintf(line, "teleport %ls -> %.1f %.1f %.1f", name, v.x, v.y, v.z); shviLog(line);
+        if (v.x == 0.0f && v.y == 0.0f) { swprintf(b, 160, T(S_T_NO_PLACE), name); Toast(b, 5000); break; }
+        SetCoords(ped, v.x, v.y, v.z + 0.5f);
+        swprintf(b, 160, T(S_T_TELEPORTED), name); Toast(b, 5000); break; }
+    case ACT_GIVE_WEAPON: {
+        const wchar_t* name = g_weaponLabels[arg].c_str();
+        int req = GiveWeapon(ped, Joaat(g_weaponSpecs[arg]), 250);
+        if (req == -100) swprintf(b, 160, T(S_T_UNKNOWN_BUILD));
+        else if (req <= -10) swprintf(b, 160, T(S_T_WEAPON_REFUSED), name, -req - 10);
+        else swprintf(b, 160, T(S_T_WEAPON_GIVEN), name);
+        Toast(b, 6000);
+        char line[200]; sprintf(line, "give weapon %s -> %d", g_weaponSpecs[arg], req); shviLog(line);
+        break; }
+    case ACT_SET_TIME: {
+        invokeVoid(0x88FE2CC95483DAE3ull, arg, 0, 0);                                                   // SET_CLOCK_TIME(hour, minute, second)
+        int h = invoke<int>(N("GET_CLOCK_HOURS")), m = invoke<int>(N("GET_CLOCK_MINUTES"));
+        char line[120]; sprintf(line, "set time %02d:00 -> reads %02d:%02d", arg, h, m); shviLog(line);
+        swprintf(b, 160, T(S_T_TIME_SET), arg, h, m); Toast(b, 6000); break; }
     case ACT_SHOW_TIME:
         swprintf(b, 160, T(S_T_TIME), invoke<int>(N("GET_CLOCK_HOURS")), invoke<int>(N("GET_CLOCK_MINUTES")), invoke<int>(N("GET_CLOCK_SECONDS")),
             N("GET_CLOCK_DAY_OF_MONTH") ? invoke<int>(N("GET_CLOCK_DAY_OF_MONTH")) : 0, N("GET_CLOCK_MONTH") ? invoke<int>(N("GET_CLOCK_MONTH")) : 0, N("GET_CLOCK_YEAR") ? invoke<int>(N("GET_CLOCK_YEAR")) : 0);
@@ -433,7 +538,7 @@ static void HandleKeys()
         ShviStatus s = { sizeof(ShviStatus) }; shviGetStatus(&s);
         if (!s.ticks && it.action != ACT_RELOAD_NATIVES) { Toast(T(S_T_NO_TICK)); return; }
         if (it.toggle) *it.toggle = !*it.toggle;
-        else if ((it.action == ACT_RELOAD_NATIVES && !s.ticks) || (it.action >= ACT_MARK1 && it.action <= ACT_MARK6)) DoAction(it.action);
+        else if ((it.action == ACT_RELOAD_NATIVES && !s.ticks) || (it.action >= ACT_MARK1 && it.action <= ACT_MARK10)) DoAction(it.action);
         else { g_pendingArg = it.arg; InterlockedExchange(&g_pending, it.action); }
     }
 }
@@ -473,6 +578,8 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID)
     if (reason == DLL_PROCESS_ATTACH) {
         g_mod = inst;
         SetLanguage(shviLanguage());
+        BuildPlacesPage();
+        BuildWeaponsPage();
         BuildVehiclePage();                                    // after SetLanguage: labels carry translated suffixes
         GetModuleFileNameW(inst, g_dir, MAX_PATH);
         wchar_t* slash = wcsrchr(g_dir, L'\\'); if (slash) *slash = 0;
