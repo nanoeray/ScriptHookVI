@@ -38,6 +38,9 @@ IMPORT void shviLog(const char* text);
 // Numbered marker in ScriptHookVI_events.tsv (only while tracing is on).
 IMPORT void shviMark(int number);
 IMPORT const char* shviVersion();
+// Two-letter code of the user's language: "en", "tr", "de", "es" or "ru" (language= in ScriptHookVI.ini;
+// auto = Windows display language, "en" when it is none of these). Use it to pick your mod's texts.
+IMPORT const char* shviLanguage();
 
 static inline void WAIT(DWORD time) { scriptWait(time); }
 

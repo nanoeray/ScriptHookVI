@@ -56,6 +56,7 @@ static u8* g_retStub;
 // settings (ScriptHookVI.ini)
 static int cfg_trace = 1, cfg_traceReturns = 1, cfg_traceMinutes = 10, cfg_roundMs = 1000, cfg_minTickMs = 4, cfg_loadAsi = 1;
 static u64 cfg_tickNative = 0;
+static char cfg_language[8] = "auto";                  // auto | en | tr | de | es | ru
 
 // tick
 static NativeRec* volatile g_tickRec; static u8* volatile g_tickRelay;
@@ -96,7 +97,8 @@ static void LoadConfig()
                   "; how long the survey keeps running after the game starts\ntrace_minutes=60\n"
                   "; hash of the native to hook for the script tick; 0 = pick one automatically\ntick_native=0\n"
                   "; smallest gap between two script ticks, in ms\nmin_tick_ms=4\n"
-                  "; 1 = load *.asi mods from this folder\nload_asi=1\n", f);
+                  "; 1 = load *.asi mods from this folder\nload_asi=1\n"
+                  "; language of the trainer and of mods that use shviLanguage(): auto (Windows display language), en, tr, de, es, ru\nlanguage=auto\n", f);
             fclose(f);
         }
     }
@@ -107,6 +109,23 @@ static void LoadConfig()
     cfg_loadAsi = GetPrivateProfileIntW(L"core", L"load_asi", 1, ini);
     wchar_t v[64]; GetPrivateProfileStringW(L"core", L"tick_native", L"0", v, 64, ini);
     cfg_tickNative = _wcstoui64(v, nullptr, 16);
+    GetPrivateProfileStringW(L"core", L"language", L"auto", v, 64, ini);
+    snprintf(cfg_language, sizeof cfg_language, "%ls", v);
+}
+
+// Language for user-visible text: the ini setting, or the Windows display language when it is "auto".
+// Always one of the supported codes; English when nothing else fits.
+static const char* const g_languages[] = { "en", "tr", "de", "es", "ru" };
+static const char* ResolveLanguage()
+{
+    for (auto l : g_languages) if (!_stricmp(cfg_language, l)) return l;
+    switch (PRIMARYLANGID(GetUserDefaultUILanguage())) {
+    case LANG_TURKISH: return "tr";
+    case LANG_GERMAN:  return "de";
+    case LANG_SPANISH: return "es";
+    case LANG_RUSSIAN: return "ru";
+    default:           return "en";
+    }
 }
 
 // ---------------------------------------------------------------------------------------------- finding the game
@@ -741,7 +760,7 @@ EXPORT UINT64 shviNativeByName(const char* name)
 {
     if (!name || !*name) return 0;
     wchar_t ini[MAX_PATH], key[128], val[64];
-    swprintf(ini, MAX_PATH, L"%s\natives.ini", g_dir); swprintf(key, 128, L"%hs", name);
+    swprintf(ini, MAX_PATH, L"%s\\natives.ini", g_dir); swprintf(key, 128, L"%hs", name);
     GetPrivateProfileStringW(L"natives", key, L"", val, 64, ini);
     UINT64 h = _wcstoui64(val, nullptr, 16);
     if (!h) {
@@ -763,6 +782,8 @@ EXPORT void shviMark(int number)
     Event& e = g_events[n]; e.ms = GetTickCount() - g_startMs; e.rec = nullptr; e.argc = 0; e.a[0] = (u64)number; e.haveRet = 0;
 }
 EXPORT const char* shviVersion() { return SHVI_VERSION; }
+// Two-letter code of the language the user picked (language= in ScriptHookVI.ini; auto = Windows display language).
+EXPORT const char* shviLanguage() { return ResolveLanguage(); }   // settings are read before any mod is loaded
 
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID)
 {

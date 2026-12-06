@@ -1,0 +1,176 @@
+// NativeTrainerVI - user-visible text in every supported language.
+//
+// One row per string: English, Turkish, German, Spanish, Russian. Rows must stay in the order of the
+// enum (checked at compile time). Format strings must keep the same placeholders, in the same order,
+// in every language. A nullptr entry falls back to English.
+//
+// The language comes from ScriptHookVI (shviLanguage(): "language" in mods\ScriptHookVI\ScriptHookVI.ini,
+// auto = the Windows display language, English when it is not one of these).
+#pragma once
+#include <string.h>
+
+enum Lang { LANG_EN, LANG_TR, LANG_DE, LANG_ES, LANG_RU, LANG_COUNT };
+static const char* const g_langCodes[LANG_COUNT] = { "en", "tr", "de", "es", "ru" };
+
+enum Str {
+    // pages
+    S_PAGE_PLAYER, S_PAGE_WANTED, S_PAGE_TELEPORT, S_PAGE_WORLD, S_PAGE_VEHICLE, S_PAGE_RECORD, S_PAGE_DIAG,
+    // player
+    S_HEALTH_INFO, S_HEAL, S_KEEP_HEALTH, S_GOD,
+    // wanted level
+    S_WANTED_INFO, S_WANTED_CLEAR, S_NEVER_WANTED, S_WANTED_UP, S_WANTED_5,
+    // teleport
+    S_SHOW_POS, S_SAVE_POS, S_LOAD_POS, S_FORWARD, S_UP,
+    // world
+    S_SHOW_TIME,
+    // vehicles (names are the game's; only the descriptions are translated)
+    S_VEH_GANADO, S_VEH_BANSHEE, S_VEH_BUFFALO, S_VEH_CHEETAH, S_VEH_INFERNUS, S_VEH_SANCHEZ, S_VEH_LOWLINE, S_VEH_GRANGER,
+    // record markers
+    S_MARK1, S_MARK2, S_MARK3, S_MARK4, S_MARK5, S_MARK6,
+    // diagnostics
+    S_RELOAD_NATIVES,
+    // menu chrome
+    S_MAIN_MENU, S_NOT_MAPPED, S_ON, S_OFF, S_HELP,
+    S_DIAG_VERSION, S_CORE_READY, S_CORE_WAITING, S_DIAG_FOUND, S_DIAG_SEEN, S_DIAG_TICK, S_DIAG_TICK_NATIVE, S_DIAG_MAPPED,
+    // toasts
+    S_T_LOADED, S_T_MARK, S_T_MAPPED, S_T_NO_PLAYER, S_T_HEALTH, S_T_HEAL, S_T_POS, S_T_POS_SAVED, S_T_SAVE_FIRST, S_T_RETURNED,
+    S_T_NO_MODEL, S_T_UNKNOWN_BUILD, S_T_REFUSED, S_T_REQUESTED, S_T_WANTED, S_T_WANTED_CLEARED, S_T_WANTED_SET, S_T_TIME,
+    S_T_NOT_MAPPED, S_T_NO_TICK,
+    S_COUNT
+};
+
+struct StrRow { int id; const wchar_t* t[LANG_COUNT]; };
+
+static constexpr StrRow g_strings[] = {
+    // ---------------------------------------------------------------------------------------------- pages
+    { S_PAGE_PLAYER,   { L"PLAYER", L"OYUNCU", L"SPIELER", L"JUGADOR", L"ИГРОК" } },
+    { S_PAGE_WANTED,   { L"WANTED LEVEL", L"ARANMA", L"FAHNDUNGSLEVEL", L"NIVEL DE BÚSQUEDA", L"РОЗЫСК" } },
+    { S_PAGE_TELEPORT, { L"TELEPORT", L"IŞINLANMA", L"TELEPORT", L"TELETRANSPORTE", L"ТЕЛЕПОРТ" } },
+    { S_PAGE_WORLD,    { L"WORLD", L"DÜNYA", L"WELT", L"MUNDO", L"МИР" } },
+    { S_PAGE_VEHICLE,  { L"VEHICLE (experimental)", L"ARAÇ (deneysel)", L"FAHRZEUG (experimentell)", L"VEHÍCULO (experimental)", L"ТРАНСПОРТ (экспериментально)" } },
+    { S_PAGE_RECORD,   { L"RECORD (for finding natives)", L"KAYIT (native bulmak için)", L"AUFZEICHNUNG (Natives finden)", L"REGISTRO (para encontrar natives)", L"ЗАПИСЬ (для поиска нативов)" } },
+    { S_PAGE_DIAG,     { L"DIAGNOSTICS", L"TANILAMA", L"DIAGNOSE", L"DIAGNÓSTICO", L"ДИАГНОСТИКА" } },
+    // ---------------------------------------------------------------------------------------------- player
+    { S_HEALTH_INFO,   { L"Show health", L"Can bilgisini göster", L"Gesundheit anzeigen", L"Mostrar salud", L"Показать здоровье" } },
+    { S_HEAL,          { L"Refill health", L"Canı doldur", L"Gesundheit auffüllen", L"Recargar salud", L"Восстановить здоровье" } },
+    { S_KEEP_HEALTH,   { L"Keep health full", L"Canı sürekli dolu tut", L"Gesundheit immer voll", L"Mantener la salud al máximo", L"Всегда полное здоровье" } },
+    { S_GOD,           { L"Invincibility", L"Ölümsüzlük", L"Unverwundbarkeit", L"Invencibilidad", L"Бессмертие" } },
+    // ---------------------------------------------------------------------------------------------- wanted
+    { S_WANTED_INFO,   { L"Show wanted level", L"Aranma seviyesini göster", L"Fahndungslevel anzeigen", L"Mostrar nivel de búsqueda", L"Показать уровень розыска" } },
+    { S_WANTED_CLEAR,  { L"Clear wanted level", L"Aranmayı sıfırla", L"Fahndungslevel löschen", L"Borrar nivel de búsqueda", L"Сбросить розыск" } },
+    { S_NEVER_WANTED,  { L"Never wanted", L"Hiç aranma", L"Nie gesucht", L"Nunca buscado", L"Никогда не в розыске" } },
+    { S_WANTED_UP,     { L"Wanted level +1 star (experimental)", L"Aranma +1 yıldız (deneysel)", L"Fahndungslevel +1 Stern (experimentell)", L"Búsqueda +1 estrella (experimental)", L"Розыск +1 звезда (экспериментально)" } },
+    { S_WANTED_5,      { L"5 stars (experimental)", L"5 yıldız (deneysel)", L"5 Sterne (experimentell)", L"5 estrellas (experimental)", L"5 звёзд (экспериментально)" } },
+    // ---------------------------------------------------------------------------------------------- teleport
+    { S_SHOW_POS,      { L"Show position", L"Konumu göster", L"Position anzeigen", L"Mostrar posición", L"Показать позицию" } },
+    { S_SAVE_POS,      { L"Save position", L"Konumu kaydet", L"Position speichern", L"Guardar posición", L"Сохранить позицию" } },
+    { S_LOAD_POS,      { L"Go back to saved position", L"Kayıtlı konuma dön", L"Zur gespeicherten Position", L"Volver a la posición guardada", L"Вернуться к сохранённой позиции" } },
+    { S_FORWARD,       { L"5 metres forward", L"5 metre ileri", L"5 Meter vorwärts", L"5 metros adelante", L"5 метров вперёд" } },
+    { S_UP,            { L"3 metres up", L"3 metre yukarı", L"3 Meter nach oben", L"3 metros arriba", L"3 метра вверх" } },
+    // ---------------------------------------------------------------------------------------------- world
+    { S_SHOW_TIME,     { L"Show game time", L"Oyun saatini göster", L"Spielzeit anzeigen", L"Mostrar hora del juego", L"Показать игровое время" } },
+    // ---------------------------------------------------------------------------------------------- vehicles
+    { S_VEH_GANADO,    { L"Ganado", nullptr, nullptr, nullptr, nullptr } },
+    { S_VEH_BANSHEE,   { L"Banshee", nullptr, nullptr, nullptr, nullptr } },
+    { S_VEH_BUFFALO,   { L"Buffalo", nullptr, nullptr, nullptr, nullptr } },
+    { S_VEH_CHEETAH,   { L"Cheetah", nullptr, nullptr, nullptr, nullptr } },
+    { S_VEH_INFERNUS,  { L"Infernus", nullptr, nullptr, nullptr, nullptr } },
+    { S_VEH_SANCHEZ,   { L"Sanchez (motorbike)", L"Sanchez (motor)", L"Sanchez (Motorrad)", L"Sanchez (moto)", L"Sanchez (мотоцикл)" } },
+    { S_VEH_LOWLINE,   { L"Lowline (police)", L"Lowline (polis)", L"Lowline (Polizei)", L"Lowline (policía)", L"Lowline (полиция)" } },
+    { S_VEH_GRANGER,   { L"Granger", nullptr, nullptr, nullptr, nullptr } },
+    // ---------------------------------------------------------------------------------------------- record markers
+    { S_MARK1, { L"1: picking up / picked up a weapon now", L"1: şimdi silah alacağım / aldım", L"1: nehme jetzt eine Waffe auf / habe sie",
+                 L"1: voy a coger / he cogido un arma", L"1: сейчас подберу / подобрал оружие" } },
+    { S_MARK2, { L"2: picking up / picked up ammo now", L"2: şimdi mermi alacağım / aldım", L"2: nehme jetzt Munition auf / habe sie",
+                 L"2: voy a coger / he cogido munición", L"2: сейчас подберу / подобрал патроны" } },
+    { S_MARK3, { L"3: my weapon was taken / I dropped it", L"3: silahım elimden alındı / bıraktım", L"3: Waffe wurde mir abgenommen / fallen gelassen",
+                 L"3: me quitaron el arma / la solté", L"3: оружие отобрали / я его выбросил" } },
+    { S_MARK4, { L"4: police know my description (icon shown)", L"4: polis eşgalimi biliyor (ikon çıktı)", L"4: Polizei kennt meine Beschreibung (Symbol da)",
+                 L"4: la policía conoce mi descripción (icono visible)", L"4: полиция знает мои приметы (значок появился)" } },
+    { S_MARK5, { L"5: changed outfit / vehicle, description cleared", L"5: kıyafet / araç değiştirdim, eşgal silindi", L"5: Kleidung / Fahrzeug gewechselt, Beschreibung weg",
+                 L"5: cambié de ropa / vehículo, descripción borrada", L"5: сменил одежду / транспорт, приметы сброшены" } },
+    { S_MARK6, { L"6: a vehicle arrived (garage, call-in, mission)", L"6: araç geldi (garaj, çağırma, görev aracı)", L"6: Fahrzeug ist da (Garage, Anruf, Mission)",
+                 L"6: llegó un vehículo (garaje, llamada, misión)", L"6: прибыл транспорт (гараж, вызов, миссия)" } },
+    // ---------------------------------------------------------------------------------------------- diagnostics
+    { S_RELOAD_NATIVES, { L"Reload native mappings", L"Native eşlemelerini yeniden oku", L"Native-Zuordnungen neu laden", L"Recargar asignaciones de natives", L"Перечитать сопоставления нативов" } },
+    // ---------------------------------------------------------------------------------------------- menu chrome
+    { S_MAIN_MENU,     { L"Main menu", L"Ana menü", L"Hauptmenü", L"Menú principal", L"Главное меню" } },
+    { S_NOT_MAPPED,    { L"not mapped", L"eşlenmedi", L"nicht zugeordnet", L"sin asignar", L"не сопоставлен" } },
+    { S_ON,            { L"ON", L"AÇIK", L"AN", L"SÍ", L"ВКЛ" } },
+    { S_OFF,           { L"off", L"kapalı", L"aus", L"no", L"выкл" } },
+    { S_HELP,          { L"Num8/2 or ↑↓ move · Num5/Enter select · Num0/Backspace back · F4 close",
+                         L"Num8/2 ya da ↑↓ gez · Num5/Enter seç · Num0/Backspace geri · F4 kapat",
+                         L"Num8/2 oder ↑↓ bewegen · Num5/Enter wählen · Num0/Rücktaste zurück · F4 schließen",
+                         L"Num8/2 o ↑↓ mover · Num5/Intro elegir · Num0/Retroceso atrás · F4 cerrar",
+                         L"Num8/2 или ↑↓ выбор · Num5/Enter ОК · Num0/Backspace назад · F4 закрыть" } },
+    { S_DIAG_VERSION,  { L"Version %hs · core %ls", L"Sürüm %hs · çekirdek %ls", L"Version %hs · Kern %ls", L"Versión %hs · núcleo %ls", L"Версия %hs · ядро %ls" } },
+    { S_CORE_READY,    { L"ready", L"hazır", L"bereit", L"listo", L"готово" } },
+    { S_CORE_WAITING,  { L"waiting for game code", L"oyun kodu bekleniyor", L"wartet auf Spielcode", L"esperando el código del juego", L"ожидание кода игры" } },
+    { S_DIAG_FOUND,    { L"Natives found: %d", L"Bulunan native: %d", L"Gefundene Natives: %d", L"Natives encontrados: %d", L"Найдено нативов: %d" } },
+    { S_DIAG_SEEN,     { L"Seen called by the game: %d", L"Oyunun çağırdığı görülen: %d", L"Vom Spiel aufgerufen gesehen: %d", L"Vistos llamados por el juego: %d", L"Замечено вызовов игрой: %d" } },
+    { S_DIAG_TICK,     { L"Script tick: %d  (thread %u)", L"Script tick: %d  (iş parçacığı %u)", L"Script-Tick: %d  (Thread %u)", L"Tick de script: %d  (hilo %u)", L"Тик скриптов: %d  (поток %u)" } },
+    { S_DIAG_TICK_NATIVE, { L"Tick native: %016llX", nullptr, L"Tick-Native: %016llX", L"Native del tick: %016llX", L"Нативный тик: %016llX" } },
+    { S_DIAG_MAPPED,   { L"Natives mapped by name: %d / %d", L"Adı eşlenen native: %d / %d", L"Per Name zugeordnete Natives: %d / %d", L"Natives asignados por nombre: %d / %d", L"Сопоставлено по имени: %d / %d" } },
+    // ---------------------------------------------------------------------------------------------- toasts
+    { S_T_LOADED,      { L"ScriptHookVI loaded · trainer menu: F4", L"ScriptHookVI yüklendi · trainer menüsü: F4", L"ScriptHookVI geladen · Trainer-Menü: F4",
+                         L"ScriptHookVI cargado · menú del trainer: F4", L"ScriptHookVI загружен · меню трейнера: F4" } },
+    { S_T_MARK,        { L"Marker %d recorded", L"İşaret %d kaydedildi", L"Markierung %d gespeichert", L"Marcador %d registrado", L"Метка %d записана" } },
+    { S_T_MAPPED,      { L"%d natives mapped", L"%d native eşlendi", L"%d Natives zugeordnet", L"%d natives asignados", L"Сопоставлено нативов: %d" } },
+    { S_T_NO_PLAYER,   { L"Player character not found", L"Oyuncu karakteri bulunamadı", L"Spielfigur nicht gefunden", L"No se encontró el personaje del jugador", L"Персонаж игрока не найден" } },
+    { S_T_HEALTH,      { L"Health: %d · max (candidate native): %d", L"Can: %d · azami (aday native): %d", L"Gesundheit: %d · max. (Kandidat-Native): %d",
+                         L"Salud: %d · máx. (native candidato): %d", L"Здоровье: %d · максимум (кандидат): %d" } },
+    { S_T_HEAL,        { L"Health: %d → %d (read back: %d)", L"Can: %d → %d (şimdi okunan: %d)", L"Gesundheit: %d → %d (jetzt gelesen: %d)",
+                         L"Salud: %d → %d (leído ahora: %d)", L"Здоровье: %d → %d (сейчас прочитано: %d)" } },
+    { S_T_POS,         { L"Position: %.1f  %.1f  %.1f", L"Konum: %.1f  %.1f  %.1f", L"Position: %.1f  %.1f  %.1f", L"Posición: %.1f  %.1f  %.1f", L"Позиция: %.1f  %.1f  %.1f" } },
+    { S_T_POS_SAVED,   { L"Position saved: %.1f  %.1f  %.1f", L"Konum kaydedildi: %.1f  %.1f  %.1f", L"Position gespeichert: %.1f  %.1f  %.1f",
+                         L"Posición guardada: %.1f  %.1f  %.1f", L"Позиция сохранена: %.1f  %.1f  %.1f" } },
+    { S_T_SAVE_FIRST,  { L"Save a position first", L"Önce bir konum kaydet", L"Zuerst eine Position speichern", L"Guarda primero una posición", L"Сначала сохраните позицию" } },
+    { S_T_RETURNED,    { L"Back at the saved position", L"Kayıtlı konuma dönüldü", L"Zur gespeicherten Position zurückgekehrt", L"De vuelta en la posición guardada", L"Возврат к сохранённой позиции" } },
+    { S_T_NO_MODEL,    { L"%hs: model not found", L"%hs: model bulunamadı", L"%hs: Modell nicht gefunden", L"%hs: modelo no encontrado", L"%hs: модель не найдена" } },
+    { S_T_UNKNOWN_BUILD, { L"This game build is not recognised; no vehicle requested", L"Bu oyun sürümü tanınmıyor; araç istenmedi",
+                           L"Dieser Spiel-Build ist unbekannt; kein Fahrzeug angefordert", L"Versión del juego no reconocida; no se pidió ningún vehículo",
+                           L"Эта сборка игры не распознана; транспорт не запрошен" } },
+    { S_T_REFUSED,     { L"%hs: the game refused the request (step %d)", L"%hs: oyun isteği reddetti (adım %d)", L"%hs: das Spiel hat die Anfrage abgelehnt (Schritt %d)",
+                         L"%hs: el juego rechazó la petición (paso %d)", L"%hs: игра отклонила запрос (шаг %d)" } },
+    { S_T_REQUESTED,   { L"%hs requested (model %08X, request %d)", L"%hs istendi (model %08X, istek %d)", L"%hs angefordert (Modell %08X, Anfrage %d)",
+                         L"%hs solicitado (modelo %08X, petición %d)", L"%hs запрошен (модель %08X, запрос %d)" } },
+    { S_T_WANTED,      { L"Wanted level: %d", L"Aranma seviyesi: %d", L"Fahndungslevel: %d", L"Nivel de búsqueda: %d", L"Уровень розыска: %d" } },
+    { S_T_WANTED_CLEARED, { L"Wanted level cleared (read back: %d)", L"Aranma sıfırlandı (şimdi okunan: %d)", L"Fahndungslevel gelöscht (jetzt gelesen: %d)",
+                            L"Nivel de búsqueda borrado (leído ahora: %d)", L"Розыск сброшен (сейчас прочитано: %d)" } },
+    { S_T_WANTED_SET,  { L"Wanted level: %d → requested %d (read back: %d)", L"Aranma: %d → istenen %d (şimdi okunan: %d)", L"Fahndungslevel: %d → angefordert %d (jetzt gelesen: %d)",
+                         L"Búsqueda: %d → pedido %d (leído ahora: %d)", L"Розыск: %d → запрошено %d (сейчас прочитано: %d)" } },
+    { S_T_TIME,        { L"Game time %02d:%02d:%02d · %d.%d.%d", L"Oyun saati %02d:%02d:%02d · %d.%d.%d", L"Spielzeit %02d:%02d:%02d · %d.%d.%d",
+                         L"Hora del juego %02d:%02d:%02d · %d.%d.%d", L"Игровое время %02d:%02d:%02d · %d.%d.%d" } },
+    { S_T_NOT_MAPPED,  { L"The natives for this function are not mapped yet (mods\\ScriptHookVI\\natives.ini)", L"Bu işlevin native'i henüz eşlenmedi (mods\\ScriptHookVI\\natives.ini)",
+                         L"Die Natives dieser Funktion sind noch nicht zugeordnet (mods\\ScriptHookVI\\natives.ini)",
+                         L"Los natives de esta función aún no están asignados (mods\\ScriptHookVI\\natives.ini)",
+                         L"Нативы этой функции ещё не сопоставлены (mods\\ScriptHookVI\\natives.ini)" } },
+    { S_T_NO_TICK,     { L"The script tick is not running yet; try again once in the game", L"Script tick henüz çalışmıyor; oyuna girince dene",
+                         L"Der Script-Tick läuft noch nicht; im Spiel erneut versuchen", L"El tick de scripts aún no funciona; inténtalo ya dentro del juego",
+                         L"Тик скриптов ещё не работает; попробуйте уже в игре" } },
+};
+
+// Every enum value has exactly one row, in enum order.
+static constexpr bool StringTableInOrder()
+{
+    for (int i = 0; i < (int)(sizeof g_strings / sizeof g_strings[0]); ++i) if (g_strings[i].id != i) return false;
+    return true;
+}
+static_assert(sizeof g_strings / sizeof g_strings[0] == S_COUNT, "lang.h: one row per string id");
+static_assert(StringTableInOrder(), "lang.h: rows must follow the order of enum Str");
+
+static int g_lang = LANG_EN;
+
+static inline void SetLanguage(const char* code)
+{
+    g_lang = LANG_EN;
+    for (int i = 0; i < LANG_COUNT; ++i) if (code && !_stricmp(code, g_langCodes[i])) g_lang = i;
+}
+
+// T(S_...) - the string in the current language, English if it has no translation.
+static inline const wchar_t* T(int id)
+{
+    if (id < 0 || id >= S_COUNT) return L"?";
+    const wchar_t* s = g_strings[id].t[g_lang];
+    return s ? s : g_strings[id].t[LANG_EN];
+}

@@ -3,7 +3,8 @@
 // The menu is drawn in a small click-through window laid over the game (no game drawing natives needed).
 // Menu actions are queued and carried out by the script (ScriptMain), which runs on the game's script
 // thread. Native hashes come from the shared table mods\\ScriptHookVI\\natives.ini (NAME=HASH): an entry whose natives are not
-// listed there yet is shown as "eşlenmedi" and does nothing.
+// listed there yet is shown as "not mapped" and does nothing.
+// All user-visible text lives in lang.h (5 languages).
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -13,6 +14,7 @@
 #include <vector>
 #include <string>
 #include "main.h"
+#include "lang.h"
 
 static HMODULE g_mod;
 static wchar_t g_dir[MAX_PATH];
@@ -41,49 +43,49 @@ static int LoadNatives()
 // ------------------------------------------------------------------------------------------ menu model
 enum { ACT_NONE, ACT_HEALTH_INFO, ACT_HEAL, ACT_SHOW_POS, ACT_SAVE_POS, ACT_LOAD_POS, ACT_FORWARD, ACT_UP, ACT_SHOW_TIME, ACT_RELOAD_NATIVES, ACT_WANTED_INFO, ACT_WANTED_CLEAR, ACT_WANTED_UP, ACT_WANTED_5, ACT_MARK1, ACT_MARK2, ACT_MARK3, ACT_MARK4, ACT_MARK5, ACT_MARK6, ACT_SPAWN0, ACT_SPAWN1, ACT_SPAWN2, ACT_SPAWN3, ACT_SPAWN4, ACT_SPAWN5, ACT_SPAWN6, ACT_SPAWN7 };
 static const char* g_spawnSpecs[] = { "ganado_base_spec", "banshee_base_spec", "buffalo_base_spec", "cheetah2_base_spec", "infernus2_base_spec", "sanchez_base_spec", "lowline_police_spec", "granger_base_spec" };
-struct Item { const wchar_t* label; int action; bool* toggle; const char* needs[4]; };
-struct Page { const wchar_t* title; std::vector<Item> items; };
+struct Item { int label; int action; bool* toggle; const char* needs[4]; };
+struct Page { int title; std::vector<Item> items; };
 static const int DIAG_PAGE = 6;
 
 static bool t_god, t_neverWanted, t_keepHealth;
 static std::vector<Page> g_pages = {
-    { L"OYUNCU", {
-        { L"Can bilgisini göster", ACT_HEALTH_INFO, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_HEALTH" } },
-        { L"Canı doldur", ACT_HEAL, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_HEALTH", "SET_ENTITY_HEALTH" } },
-        { L"Canı sürekli dolu tut", ACT_NONE, &t_keepHealth, { "PLAYER_PED_ID", "GET_ENTITY_HEALTH", "SET_ENTITY_HEALTH" } },
-        { L"Ölümsüzlük", ACT_NONE, &t_god, { "PLAYER_PED_ID", "SET_ENTITY_INVINCIBLE" } } } },
-    { L"ARANMA", {
-        { L"Aranma seviyesini göster", ACT_WANTED_INFO, nullptr, { "PLAYER_PED_ID", "GET_PED_WANTED_LEVEL" } },
-        { L"Aranmayı sıfırla", ACT_WANTED_CLEAR, nullptr, { "PLAYER_PED_ID", "SET_PED_WANTED_LEVEL" } },
-        { L"Hiç aranma", ACT_NONE, &t_neverWanted, { "PLAYER_PED_ID", "GET_PED_WANTED_LEVEL", "SET_PED_WANTED_LEVEL" } },
-        { L"Aranma +1 yıldız (deneysel)", ACT_WANTED_UP, nullptr, { "PLAYER_PED_ID", "GET_PED_WANTED_LEVEL", "SET_PED_WANTED_LEVEL" } },
-        { L"5 yıldız (deneysel)", ACT_WANTED_5, nullptr, { "PLAYER_PED_ID", "SET_PED_WANTED_LEVEL" } } } },
-    { L"IŞINLANMA", {
-        { L"Konumu göster", ACT_SHOW_POS, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS" } },
-        { L"Konumu kaydet", ACT_SAVE_POS, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS" } },
-        { L"Kayıtlı konuma dön", ACT_LOAD_POS, nullptr, { "PLAYER_PED_ID", "SET_ENTITY_COORDS" } },
-        { L"5 metre ileri", ACT_FORWARD, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "SET_ENTITY_COORDS" } },
-        { L"3 metre yukarı", ACT_UP, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "SET_ENTITY_COORDS" } } } },
-    { L"DÜNYA", {
-        { L"Oyun saatini göster", ACT_SHOW_TIME, nullptr, { "GET_CLOCK_HOURS", "GET_CLOCK_MINUTES", "GET_CLOCK_SECONDS" } } } },
-    { L"ARAÇ (deneysel)", {
-        { L"Ganado", ACT_SPAWN0, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } },
-        { L"Banshee", ACT_SPAWN1, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } },
-        { L"Buffalo", ACT_SPAWN2, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } },
-        { L"Cheetah", ACT_SPAWN3, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } },
-        { L"Infernus", ACT_SPAWN4, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } },
-        { L"Sanchez (motor)", ACT_SPAWN5, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } },
-        { L"Lowline (polis)", ACT_SPAWN6, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } },
-        { L"Granger", ACT_SPAWN7, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } } } },
-    { L"KAYIT (native bulmak için)", {
-        { L"1: şimdi silah alacağım / aldım", ACT_MARK1, nullptr, {} },
-        { L"2: şimdi mermi alacağım / aldım", ACT_MARK2, nullptr, {} },
-        { L"3: silahım elimden alındı / bıraktım", ACT_MARK3, nullptr, {} },
-        { L"4: polis eşgalimi biliyor (ikon çıktı)", ACT_MARK4, nullptr, {} },
-        { L"5: kıyafet / araç değiştirdim, eşgal silindi", ACT_MARK5, nullptr, {} },
-        { L"6: araç geldi (garaj, çağırma, görev aracı)", ACT_MARK6, nullptr, {} } } },
-    { L"TANILAMA", {
-        { L"Native eşlemelerini yeniden oku", ACT_RELOAD_NATIVES, nullptr, {} } } },
+    { S_PAGE_PLAYER, {
+        { S_HEALTH_INFO, ACT_HEALTH_INFO, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_HEALTH" } },
+        { S_HEAL, ACT_HEAL, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_HEALTH", "SET_ENTITY_HEALTH" } },
+        { S_KEEP_HEALTH, ACT_NONE, &t_keepHealth, { "PLAYER_PED_ID", "GET_ENTITY_HEALTH", "SET_ENTITY_HEALTH" } },
+        { S_GOD, ACT_NONE, &t_god, { "PLAYER_PED_ID", "SET_ENTITY_INVINCIBLE" } } } },
+    { S_PAGE_WANTED, {
+        { S_WANTED_INFO, ACT_WANTED_INFO, nullptr, { "PLAYER_PED_ID", "GET_PED_WANTED_LEVEL" } },
+        { S_WANTED_CLEAR, ACT_WANTED_CLEAR, nullptr, { "PLAYER_PED_ID", "SET_PED_WANTED_LEVEL" } },
+        { S_NEVER_WANTED, ACT_NONE, &t_neverWanted, { "PLAYER_PED_ID", "GET_PED_WANTED_LEVEL", "SET_PED_WANTED_LEVEL" } },
+        { S_WANTED_UP, ACT_WANTED_UP, nullptr, { "PLAYER_PED_ID", "GET_PED_WANTED_LEVEL", "SET_PED_WANTED_LEVEL" } },
+        { S_WANTED_5, ACT_WANTED_5, nullptr, { "PLAYER_PED_ID", "SET_PED_WANTED_LEVEL" } } } },
+    { S_PAGE_TELEPORT, {
+        { S_SHOW_POS, ACT_SHOW_POS, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS" } },
+        { S_SAVE_POS, ACT_SAVE_POS, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS" } },
+        { S_LOAD_POS, ACT_LOAD_POS, nullptr, { "PLAYER_PED_ID", "SET_ENTITY_COORDS" } },
+        { S_FORWARD, ACT_FORWARD, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "SET_ENTITY_COORDS" } },
+        { S_UP, ACT_UP, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "SET_ENTITY_COORDS" } } } },
+    { S_PAGE_WORLD, {
+        { S_SHOW_TIME, ACT_SHOW_TIME, nullptr, { "GET_CLOCK_HOURS", "GET_CLOCK_MINUTES", "GET_CLOCK_SECONDS" } } } },
+    { S_PAGE_VEHICLE, {
+        { S_VEH_GANADO, ACT_SPAWN0, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } },
+        { S_VEH_BANSHEE, ACT_SPAWN1, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } },
+        { S_VEH_BUFFALO, ACT_SPAWN2, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } },
+        { S_VEH_CHEETAH, ACT_SPAWN3, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } },
+        { S_VEH_INFERNUS, ACT_SPAWN4, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } },
+        { S_VEH_SANCHEZ, ACT_SPAWN5, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } },
+        { S_VEH_LOWLINE, ACT_SPAWN6, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } },
+        { S_VEH_GRANGER, ACT_SPAWN7, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } } } },
+    { S_PAGE_RECORD, {
+        { S_MARK1, ACT_MARK1, nullptr, {} },
+        { S_MARK2, ACT_MARK2, nullptr, {} },
+        { S_MARK3, ACT_MARK3, nullptr, {} },
+        { S_MARK4, ACT_MARK4, nullptr, {} },
+        { S_MARK5, ACT_MARK5, nullptr, {} },
+        { S_MARK6, ACT_MARK6, nullptr, {} } } },
+    { S_PAGE_DIAG, {
+        { S_RELOAD_NATIVES, ACT_RELOAD_NATIVES, nullptr, {} } } },
 };
 static volatile LONG g_open, g_page = -1, g_sel, g_pending;      // g_page -1 = page list
 static wchar_t g_toast[160]; static DWORD g_toastUntil;
@@ -178,39 +180,39 @@ static void SetHealth(Entity e, int hp) { invokeVoid(N("SET_ENTITY_HEALTH"), e, 
 static void DoAction(int a)
 {
     wchar_t b[160];
-    if (a >= ACT_MARK1 && a <= ACT_MARK6) { shviMark(a - ACT_MARK1 + 1); swprintf(b, 160, L"İşaret %d kaydedildi", a - ACT_MARK1 + 1); Toast(b); return; }
-    if (a == ACT_RELOAD_NATIVES) { swprintf(b, 160, L"%d native eşlendi", LoadNatives()); Toast(b); return; }
+    if (a >= ACT_MARK1 && a <= ACT_MARK6) { shviMark(a - ACT_MARK1 + 1); swprintf(b, 160, T(S_T_MARK), a - ACT_MARK1 + 1); Toast(b); return; }
+    if (a == ACT_RELOAD_NATIVES) { swprintf(b, 160, T(S_T_MAPPED), LoadNatives()); Toast(b); return; }
     Entity ped = N("PLAYER_PED_ID") ? Player() : Entity{ 0, 0 };
-    if (a != ACT_SHOW_TIME && !ped.valid()) { Toast(L"Oyuncu karakteri bulunamadı"); return; }
+    if (a != ACT_SHOW_TIME && !ped.valid()) { Toast(T(S_T_NO_PLAYER)); return; }
     switch (a) {
     case ACT_HEALTH_INFO: {
         int hp = invoke<int>(N("GET_ENTITY_HEALTH"), ped);
         int raw = N("GET_ENTITY_MAX_HEALTH") ? invoke<int>(N("GET_ENTITY_MAX_HEALTH"), ped) : -1;
-        swprintf(b, 160, L"Can: %d · azami (aday native): %d", hp, raw); Toast(b, 6000); break; }
+        swprintf(b, 160, T(S_T_HEALTH), hp, raw); Toast(b, 6000); break; }
     case ACT_HEAL: {
         int hp = invoke<int>(N("GET_ENTITY_HEALTH"), ped), max = MaxHealth(ped, hp);
         SetHealth(ped, max);
-        swprintf(b, 160, L"Can: %d → %d (şimdi okunan: %d)", hp, max, invoke<int>(N("GET_ENTITY_HEALTH"), ped)); Toast(b, 6000); break; }
+        swprintf(b, 160, T(S_T_HEAL), hp, max, invoke<int>(N("GET_ENTITY_HEALTH"), ped)); Toast(b, 6000); break; }
     case ACT_SHOW_POS: {
         Vector3 v = Coords(ped);
-        swprintf(b, 160, L"Konum: %.1f  %.1f  %.1f", v.x, v.y, v.z); Toast(b, 6000); break; }
+        swprintf(b, 160, T(S_T_POS), v.x, v.y, v.z); Toast(b, 6000); break; }
     case ACT_SAVE_POS:
         g_saved = Coords(ped); g_haveSaved = true;
-        swprintf(b, 160, L"Konum kaydedildi: %.1f  %.1f  %.1f", g_saved.x, g_saved.y, g_saved.z); Toast(b, 5000); break;
+        swprintf(b, 160, T(S_T_POS_SAVED), g_saved.x, g_saved.y, g_saved.z); Toast(b, 5000); break;
     case ACT_LOAD_POS:
-        if (!g_haveSaved) { Toast(L"Önce bir konum kaydet"); break; }
+        if (!g_haveSaved) { Toast(T(S_T_SAVE_FIRST)); break; }
         SetCoords(ped, g_saved.x, g_saved.y, g_saved.z);
-        Toast(L"Kayıtlı konuma dönüldü"); break;
+        Toast(T(S_T_RETURNED)); break;
     case ACT_SPAWN0: case ACT_SPAWN1: case ACT_SPAWN2: case ACT_SPAWN3: case ACT_SPAWN4: case ACT_SPAWN5: case ACT_SPAWN6: case ACT_SPAWN7: {
         const char* spec = g_spawnSpecs[a - ACT_SPAWN0];
         UINT32 model = (UINT32)invoke<int>(N("GET_VEHICLE_MODEL_FROM_SPEC"), (DWORD)Joaat(spec));
-        if (!model) { swprintf(b, 160, L"%hs: model bulunamadı", spec); Toast(b); break; }
+        if (!model) { swprintf(b, 160, T(S_T_NO_MODEL), spec); Toast(b); break; }
         Vector3 v = Coords(ped);
         float h = invoke<float>(N("GET_ENTITY_HEADING"), ped) * 3.14159265f / 180.0f;
         int req = SpawnVehicle(model, v.x - sinf(h) * 6.0f, v.y + cosf(h) * 6.0f, v.z + 0.5f, h);
-        if (req == -100) swprintf(b, 160, L"Bu oyun sürümü tanınmıyor; araç istenmedi");
-        else if (req <= -10) swprintf(b, 160, L"%hs: oyun isteği reddetti (adım %d)", spec, -req - 10);
-        else swprintf(b, 160, L"%hs istendi (model %08X, istek %d)", spec, model, req);
+        if (req == -100) swprintf(b, 160, L"%ls", T(S_T_UNKNOWN_BUILD));
+        else if (req <= -10) swprintf(b, 160, T(S_T_REFUSED), spec, -req - 10);
+        else swprintf(b, 160, T(S_T_REQUESTED), spec, model, req);
         Toast(b, 6000);
         char line[200]; sprintf(line, "spawn %s model %08X -> %d", spec, model, req); shviLog(line);
         break; }
@@ -218,22 +220,22 @@ static void DoAction(int a)
         Vector3 v = Coords(ped);
         float h = invoke<float>(N("GET_ENTITY_HEADING"), ped) * 3.14159265f / 180.0f;
         SetCoords(ped, v.x - sinf(h) * 5.0f, v.y + cosf(h) * 5.0f, v.z);
-        Toast(L"5 metre ileri"); break; }
+        Toast(T(S_FORWARD)); break; }
     case ACT_UP: {
         Vector3 v = Coords(ped);
         SetCoords(ped, v.x, v.y, v.z + 3.0f);
-        Toast(L"3 metre yukarı"); break; }
+        Toast(T(S_UP)); break; }
     case ACT_WANTED_INFO:
-        swprintf(b, 160, L"Aranma seviyesi: %d", invoke<int>(N("GET_PED_WANTED_LEVEL"), ped)); Toast(b); break;
+        swprintf(b, 160, T(S_T_WANTED), invoke<int>(N("GET_PED_WANTED_LEVEL"), ped)); Toast(b); break;
     case ACT_WANTED_CLEAR:
         invokeVoid(N("SET_PED_WANTED_LEVEL"), ped, 0);
-        swprintf(b, 160, L"Aranma sıfırlandı (şimdi okunan: %d)", N("GET_PED_WANTED_LEVEL") ? invoke<int>(N("GET_PED_WANTED_LEVEL"), ped) : -1); Toast(b); break;
+        swprintf(b, 160, T(S_T_WANTED_CLEARED), N("GET_PED_WANTED_LEVEL") ? invoke<int>(N("GET_PED_WANTED_LEVEL"), ped) : -1); Toast(b); break;
     case ACT_WANTED_UP: case ACT_WANTED_5: {
         int now = N("GET_PED_WANTED_LEVEL") ? invoke<int>(N("GET_PED_WANTED_LEVEL"), ped) : 0, want = a == ACT_WANTED_5 ? 5 : (now < 5 ? now + 1 : 5);
         invokeVoid(N("SET_PED_WANTED_LEVEL"), ped, want);
-        swprintf(b, 160, L"Aranma: %d → istenen %d (şimdi okunan: %d)", now, want, N("GET_PED_WANTED_LEVEL") ? invoke<int>(N("GET_PED_WANTED_LEVEL"), ped) : -1); Toast(b, 6000); break; }
+        swprintf(b, 160, T(S_T_WANTED_SET), now, want, N("GET_PED_WANTED_LEVEL") ? invoke<int>(N("GET_PED_WANTED_LEVEL"), ped) : -1); Toast(b, 6000); break; }
     case ACT_SHOW_TIME:
-        swprintf(b, 160, L"Oyun saati %02d:%02d:%02d · %d.%d.%d", invoke<int>(N("GET_CLOCK_HOURS")), invoke<int>(N("GET_CLOCK_MINUTES")), invoke<int>(N("GET_CLOCK_SECONDS")),
+        swprintf(b, 160, T(S_T_TIME), invoke<int>(N("GET_CLOCK_HOURS")), invoke<int>(N("GET_CLOCK_MINUTES")), invoke<int>(N("GET_CLOCK_SECONDS")),
             N("GET_CLOCK_DAY_OF_MONTH") ? invoke<int>(N("GET_CLOCK_DAY_OF_MONTH")) : 0, N("GET_CLOCK_MONTH") ? invoke<int>(N("GET_CLOCK_MONTH")) : 0, N("GET_CLOCK_YEAR") ? invoke<int>(N("GET_CLOCK_YEAR")) : 0);
         Toast(b, 6000); break;
     }
@@ -305,27 +307,27 @@ static int Paint(HDC dc, bool measure)
         SelectObject(dc, g_fontBold);
         Line(dc, y, L"NATIVE TRAINER VI", acc, false, L"ScriptHookVI");
         SelectObject(dc, g_font);
-        Line(dc, y, g_page < 0 ? L"Ana menü" : g_pages[g_page].title, dim);
+        Line(dc, y, g_page < 0 ? T(S_MAIN_MENU) : T(g_pages[g_page].title), dim);
         if (g_page < 0) {
-            for (int i = 0; i < (int)g_pages.size(); ++i) Line(dc, y, g_pages[i].title, text, i == g_sel, L"›");
+            for (int i = 0; i < (int)g_pages.size(); ++i) Line(dc, y, T(g_pages[i].title), text, i == g_sel, L"›");
         } else {
             auto& items = g_pages[g_page].items;
             for (int i = 0; i < (int)items.size(); ++i) {
-                const wchar_t* right = !Mapped(items[i]) ? L"eşlenmedi" : items[i].toggle ? (*items[i].toggle ? L"AÇIK" : L"kapalı") : nullptr;
-                Line(dc, y, items[i].label, Mapped(items[i]) ? text : dim, i == g_sel, right);
+                const wchar_t* right = !Mapped(items[i]) ? T(S_NOT_MAPPED) : items[i].toggle ? (*items[i].toggle ? T(S_ON) : T(S_OFF)) : nullptr;
+                Line(dc, y, T(items[i].label), Mapped(items[i]) ? text : dim, i == g_sel, right);
             }
             if (g_page == DIAG_PAGE) {
                 ShviStatus s = { sizeof(ShviStatus) }; shviGetStatus(&s);
                 int mapped = 0; for (auto& n : g_names) if (n.hash) ++mapped;
-                swprintf(b, 200, L"Sürüm %hs · çekirdek %s", shviVersion(), s.ready ? L"hazır" : L"oyun kodu bekleniyor"); Line(dc, y, b, dim);
-                swprintf(b, 200, L"Bulunan native: %d", s.natives); Line(dc, y, b, dim);
-                swprintf(b, 200, L"Oyunun çağırdığı görülen: %d", s.nativesSeen); Line(dc, y, b, dim);
-                swprintf(b, 200, L"Script tick: %d  (iş parçacığı %u)", s.ticks, s.scriptThread); Line(dc, y, b, s.ticks ? RGB(88, 196, 138) : RGB(238, 107, 107));
-                swprintf(b, 200, L"Tick native: %016llX", s.tickNative); Line(dc, y, b, dim);
-                swprintf(b, 200, L"Adı eşlenen native: %d / %d", mapped, (int)(sizeof g_names / sizeof g_names[0])); Line(dc, y, b, dim);
+                swprintf(b, 200, T(S_DIAG_VERSION), shviVersion(), s.ready ? T(S_CORE_READY) : T(S_CORE_WAITING)); Line(dc, y, b, dim);
+                swprintf(b, 200, T(S_DIAG_FOUND), s.natives); Line(dc, y, b, dim);
+                swprintf(b, 200, T(S_DIAG_SEEN), s.nativesSeen); Line(dc, y, b, dim);
+                swprintf(b, 200, T(S_DIAG_TICK), s.ticks, s.scriptThread); Line(dc, y, b, s.ticks ? RGB(88, 196, 138) : RGB(238, 107, 107));
+                swprintf(b, 200, T(S_DIAG_TICK_NATIVE), s.tickNative); Line(dc, y, b, dim);
+                swprintf(b, 200, T(S_DIAG_MAPPED), mapped, (int)(sizeof g_names / sizeof g_names[0])); Line(dc, y, b, dim);
             }
         }
-        Line(dc, y, L"Num8/2 ya da ↑↓ gez · Num5/Enter seç · Num0/Backspace geri · F4 kapat", dim);
+        Line(dc, y, T(S_HELP), dim);
     }
     if (toast) Line(dc, y, g_toast, acc);
     return y;
@@ -365,9 +367,9 @@ static void HandleKeys()
     if (ok) {
         if (g_page < 0) { g_page = g_sel; g_sel = 0; return; }
         Item& it = g_pages[g_page].items[g_sel];
-        if (!Mapped(it)) { Toast(L"Bu işlevin native'i henüz eşlenmedi (mods\\ScriptHookVI\\natives.ini)"); return; }
+        if (!Mapped(it)) { Toast(T(S_T_NOT_MAPPED)); return; }
         ShviStatus s = { sizeof(ShviStatus) }; shviGetStatus(&s);
-        if (!s.ticks && it.action != ACT_RELOAD_NATIVES) { Toast(L"Script tick henüz çalışmıyor; oyuna girince dene"); return; }
+        if (!s.ticks && it.action != ACT_RELOAD_NATIVES) { Toast(T(S_T_NO_TICK)); return; }
         if (it.toggle) *it.toggle = !*it.toggle;
         else if ((it.action == ACT_RELOAD_NATIVES && !s.ticks) || (it.action >= ACT_MARK1 && it.action <= ACT_MARK6)) DoAction(it.action);
         else InterlockedExchange(&g_pending, it.action);
@@ -384,7 +386,7 @@ static DWORD WINAPI OverlayThread(void*)
     g_font = CreateFontW(-15, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
     g_fontBold = CreateFontW(-15, 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
     LoadNatives();
-    Toast(L"ScriptHookVI yüklendi · trainer menüsü: F4", 12000);
+    Toast(T(S_T_LOADED), 12000);
     bool shown = false; DWORD lastPaint = 0;
     for (;;) {
         MSG msg; while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
@@ -408,6 +410,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID)
 {
     if (reason == DLL_PROCESS_ATTACH) {
         g_mod = inst;
+        SetLanguage(shviLanguage());
         GetModuleFileNameW(inst, g_dir, MAX_PATH);
         wchar_t* slash = wcsrchr(g_dir, L'\\'); if (slash) *slash = 0;
         scriptRegister(inst, ScriptMain);

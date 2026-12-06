@@ -64,6 +64,7 @@ static void ModScript()
 
 int main(int argc, char** argv)
 {
+    setvbuf(stdout, nullptr, _IONBF, 0);                       // output must survive TerminateProcess
     Build();
     CreateThread(0, 0, ScriptThread, 0, 0, 0);
     HMODULE h = LoadLibraryA(argc > 1 ? argv[1] : "ScriptHookVI.dll");
@@ -82,7 +83,11 @@ int main(int argc, char** argv)
                 s + 1, st.ready, st.natives, st.nativesSeen, st.ticks, st.tickNative, g_frames, g_scriptLoops, g_errors);
     }
     ShviStatus st = { sizeof st }; shviGetStatus(&st);
-    bool ok = st.natives == COUNT && st.nativesSeen >= 299 && st.ticks > 100 && g_scriptLoops > 100 && g_errors == 0;
+    auto shviLanguage = (const char* (*)())GetProcAddress(h, "shviLanguage");
+    const char* lang = shviLanguage ? shviLanguage() : nullptr;
+    printf("language=%s\n", lang ? lang : "(missing)");
+    bool langOk = lang && (!strcmp(lang, "en") || !strcmp(lang, "tr") || !strcmp(lang, "de") || !strcmp(lang, "es") || !strcmp(lang, "ru"));
+    bool ok = langOk && st.natives == COUNT && st.nativesSeen >= 299 && st.ticks > 100 && g_scriptLoops > 100 && g_errors == 0;
     printf(ok ? "RESULT: PASS\n" : "RESULT: FAIL\n");
     g_stop = 1; Sleep(100);
     TerminateProcess(GetCurrentProcess(), ok ? 0 : 1);
