@@ -23,14 +23,14 @@ enum Str {
     S_SHOW_POS, S_SAVE_POS, S_LOAD_POS, S_FORWARD, S_UP,
     // world
     S_SHOW_TIME,
-    // vehicles (names are the game's; only the descriptions are translated)
-    S_VEH_GANADO, S_VEH_BANSHEE, S_VEH_BUFFALO, S_VEH_CHEETAH, S_VEH_INFERNUS, S_VEH_SANCHEZ, S_VEH_LOWLINE, S_VEH_GRANGER,
+    // vehicle list: names come from the game's spec names; these are the suffixes for special variants
+    S_VEH_POLICE, S_VEH_TAXI, S_VEH_LIFEGUARD,
     // record markers
     S_MARK1, S_MARK2, S_MARK3, S_MARK4, S_MARK5, S_MARK6,
     // diagnostics
     S_RELOAD_NATIVES,
     // menu chrome
-    S_MAIN_MENU, S_NOT_MAPPED, S_ON, S_OFF, S_HELP,
+    S_MAIN_MENU, S_NOT_MAPPED, S_ON, S_OFF, S_HELP, S_HELP_LONG,
     S_DIAG_VERSION, S_CORE_READY, S_CORE_WAITING, S_DIAG_FOUND, S_DIAG_SEEN, S_DIAG_TICK, S_DIAG_TICK_NATIVE, S_DIAG_MAPPED,
     // toasts
     S_T_LOADED, S_T_MARK, S_T_MAPPED, S_T_NO_PLAYER, S_T_HEALTH, S_T_HEAL, S_T_POS, S_T_POS_SAVED, S_T_SAVE_FIRST, S_T_RETURNED,
@@ -47,7 +47,7 @@ static constexpr StrRow g_strings[] = {
     { S_PAGE_WANTED,   { L"WANTED LEVEL", L"ARANMA", L"FAHNDUNGSLEVEL", L"NIVEL DE BÚSQUEDA", L"РОЗЫСК" } },
     { S_PAGE_TELEPORT, { L"TELEPORT", L"IŞINLANMA", L"TELEPORT", L"TELETRANSPORTE", L"ТЕЛЕПОРТ" } },
     { S_PAGE_WORLD,    { L"WORLD", L"DÜNYA", L"WELT", L"MUNDO", L"МИР" } },
-    { S_PAGE_VEHICLE,  { L"VEHICLE (experimental)", L"ARAÇ (deneysel)", L"FAHRZEUG (experimentell)", L"VEHÍCULO (experimental)", L"ТРАНСПОРТ (экспериментально)" } },
+    { S_PAGE_VEHICLE,  { L"SPAWN VEHICLE", L"ARAÇ ÇAĞIR", L"FAHRZEUG RUFEN", L"GENERAR VEHÍCULO", L"ВЫЗОВ ТРАНСПОРТА" } },
     { S_PAGE_RECORD,   { L"RECORD (for finding natives)", L"KAYIT (native bulmak için)", L"AUFZEICHNUNG (Natives finden)", L"REGISTRO (para encontrar natives)", L"ЗАПИСЬ (для поиска нативов)" } },
     { S_PAGE_DIAG,     { L"DIAGNOSTICS", L"TANILAMA", L"DIAGNOSE", L"DIAGNÓSTICO", L"ДИАГНОСТИКА" } },
     // ---------------------------------------------------------------------------------------------- player
@@ -70,14 +70,9 @@ static constexpr StrRow g_strings[] = {
     // ---------------------------------------------------------------------------------------------- world
     { S_SHOW_TIME,     { L"Show game time", L"Oyun saatini göster", L"Spielzeit anzeigen", L"Mostrar hora del juego", L"Показать игровое время" } },
     // ---------------------------------------------------------------------------------------------- vehicles
-    { S_VEH_GANADO,    { L"Ganado", nullptr, nullptr, nullptr, nullptr } },
-    { S_VEH_BANSHEE,   { L"Banshee", nullptr, nullptr, nullptr, nullptr } },
-    { S_VEH_BUFFALO,   { L"Buffalo", nullptr, nullptr, nullptr, nullptr } },
-    { S_VEH_CHEETAH,   { L"Cheetah", nullptr, nullptr, nullptr, nullptr } },
-    { S_VEH_INFERNUS,  { L"Infernus", nullptr, nullptr, nullptr, nullptr } },
-    { S_VEH_SANCHEZ,   { L"Sanchez (motorbike)", L"Sanchez (motor)", L"Sanchez (Motorrad)", L"Sanchez (moto)", L"Sanchez (мотоцикл)" } },
-    { S_VEH_LOWLINE,   { L"Lowline (police)", L"Lowline (polis)", L"Lowline (Polizei)", L"Lowline (policía)", L"Lowline (полиция)" } },
-    { S_VEH_GRANGER,   { L"Granger", nullptr, nullptr, nullptr, nullptr } },
+    { S_VEH_POLICE,    { L" (police)", L" (polis)", L" (Polizei)", L" (policía)", L" (полиция)" } },
+    { S_VEH_TAXI,      { L" (taxi)", L" (taksi)", L" (Taxi)", L" (taxi)", L" (такси)" } },
+    { S_VEH_LIFEGUARD, { L" (lifeguard)", L" (cankurtaran)", L" (Rettungsschwimmer)", L" (socorrista)", L" (спасатели)" } },
     // ---------------------------------------------------------------------------------------------- record markers
     { S_MARK1, { L"1: picking up / picked up a weapon now", L"1: şimdi silah alacağım / aldım", L"1: nehme jetzt eine Waffe auf / habe sie",
                  L"1: voy a coger / he cogido un arma", L"1: сейчас подберу / подобрал оружие" } },
@@ -103,6 +98,11 @@ static constexpr StrRow g_strings[] = {
                          L"Num8/2 oder ↑↓ bewegen · Num5/Enter wählen · Num0/Rücktaste zurück · F4 schließen",
                          L"Num8/2 o ↑↓ mover · Num5/Intro elegir · Num0/Retroceso atrás · F4 cerrar",
                          L"Num8/2 или ↑↓ выбор · Num5/Enter ОК · Num0/Backspace назад · F4 закрыть" } },
+    { S_HELP_LONG,     { L"↑↓ move (hold) · PgUp/PgDn page · Enter select · Backspace back",
+                         L"↑↓ gez (basılı tut) · PgUp/PgDn sayfa · Enter seç · Backspace geri",
+                         L"↑↓ bewegen (halten) · Bild↑/Bild↓ Seite · Enter wählen · Rücktaste zurück",
+                         L"↑↓ mover (mantener) · RePág/AvPág página · Intro elegir · Retroceso atrás",
+                         L"↑↓ выбор (удерживать) · PgUp/PgDn страница · Enter ОК · Backspace назад" } },
     { S_DIAG_VERSION,  { L"Version %hs · core %ls", L"Sürüm %hs · çekirdek %ls", L"Version %hs · Kern %ls", L"Versión %hs · núcleo %ls", L"Версия %hs · ядро %ls" } },
     { S_CORE_READY,    { L"ready", L"hazır", L"bereit", L"listo", L"готово" } },
     { S_CORE_WAITING,  { L"waiting for game code", L"oyun kodu bekleniyor", L"wartet auf Spielcode", L"esperando el código del juego", L"ожидание кода игры" } },
@@ -126,14 +126,14 @@ static constexpr StrRow g_strings[] = {
                          L"Posición guardada: %.1f  %.1f  %.1f", L"Позиция сохранена: %.1f  %.1f  %.1f" } },
     { S_T_SAVE_FIRST,  { L"Save a position first", L"Önce bir konum kaydet", L"Zuerst eine Position speichern", L"Guarda primero una posición", L"Сначала сохраните позицию" } },
     { S_T_RETURNED,    { L"Back at the saved position", L"Kayıtlı konuma dönüldü", L"Zur gespeicherten Position zurückgekehrt", L"De vuelta en la posición guardada", L"Возврат к сохранённой позиции" } },
-    { S_T_NO_MODEL,    { L"%hs: model not found", L"%hs: model bulunamadı", L"%hs: Modell nicht gefunden", L"%hs: modelo no encontrado", L"%hs: модель не найдена" } },
+    { S_T_NO_MODEL,    { L"%ls: this game has no such vehicle", L"%ls: bu oyunda böyle bir araç yok", L"%ls: dieses Fahrzeug gibt es in diesem Spiel nicht",
+                         L"%ls: este juego no tiene ese vehículo", L"%ls: такого транспорта в этой игре нет" } },
     { S_T_UNKNOWN_BUILD, { L"This game build is not recognised; no vehicle requested", L"Bu oyun sürümü tanınmıyor; araç istenmedi",
                            L"Dieser Spiel-Build ist unbekannt; kein Fahrzeug angefordert", L"Versión del juego no reconocida; no se pidió ningún vehículo",
                            L"Эта сборка игры не распознана; транспорт не запрошен" } },
-    { S_T_REFUSED,     { L"%hs: the game refused the request (step %d)", L"%hs: oyun isteği reddetti (adım %d)", L"%hs: das Spiel hat die Anfrage abgelehnt (Schritt %d)",
-                         L"%hs: el juego rechazó la petición (paso %d)", L"%hs: игра отклонила запрос (шаг %d)" } },
-    { S_T_REQUESTED,   { L"%hs requested (model %08X, request %d)", L"%hs istendi (model %08X, istek %d)", L"%hs angefordert (Modell %08X, Anfrage %d)",
-                         L"%hs solicitado (modelo %08X, petición %d)", L"%hs запрошен (модель %08X, запрос %d)" } },
+    { S_T_REFUSED,     { L"%ls: the game refused the request (step %d)", L"%ls: oyun isteği reddetti (adım %d)", L"%ls: das Spiel hat die Anfrage abgelehnt (Schritt %d)",
+                         L"%ls: el juego rechazó la petición (paso %d)", L"%ls: игра отклонила запрос (шаг %d)" } },
+    { S_T_REQUESTED,   { L"%ls is on its way", L"%ls çağrıldı", L"%ls ist unterwegs", L"%ls en camino", L"%ls вызван" } },
     { S_T_WANTED,      { L"Wanted level: %d", L"Aranma seviyesi: %d", L"Fahndungslevel: %d", L"Nivel de búsqueda: %d", L"Уровень розыска: %d" } },
     { S_T_WANTED_CLEARED, { L"Wanted level cleared (read back: %d)", L"Aranma sıfırlandı (şimdi okunan: %d)", L"Fahndungslevel gelöscht (jetzt gelesen: %d)",
                             L"Nivel de búsqueda borrado (leído ahora: %d)", L"Розыск сброшен (сейчас прочитано: %d)" } },

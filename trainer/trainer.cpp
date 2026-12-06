@@ -13,8 +13,10 @@
 #include <math.h>
 #include <vector>
 #include <string>
+#include <algorithm>
 #include "main.h"
 #include "lang.h"
+#include "vehicles.h"
 
 static HMODULE g_mod;
 static wchar_t g_dir[MAX_PATH];
@@ -41,15 +43,10 @@ static int LoadNatives()
 }
 
 // ------------------------------------------------------------------------------------------ menu model
-enum { ACT_NONE, ACT_HEALTH_INFO, ACT_HEAL, ACT_SHOW_POS, ACT_SAVE_POS, ACT_LOAD_POS, ACT_FORWARD, ACT_UP, ACT_SHOW_TIME, ACT_RELOAD_NATIVES, ACT_WANTED_INFO, ACT_WANTED_CLEAR, ACT_WANTED_UP, ACT_WANTED_5, ACT_MARK1, ACT_MARK2, ACT_MARK3, ACT_MARK4, ACT_MARK5, ACT_MARK6, ACT_SPAWN0, ACT_SPAWN1, ACT_SPAWN2, ACT_SPAWN3, ACT_SPAWN4, ACT_SPAWN5, ACT_SPAWN6, ACT_SPAWN7 };
-static const char* g_spawnSpecs[] = { "ganado_base_spec", "banshee_base_spec", "buffalo_base_spec", "cheetah2_base_spec", "infernus2_base_spec", "sanchez_base_spec", "lowline_police_spec", "granger_base_spec" };
-struct Item { int label; int action; bool* toggle; const char* needs[4]; };
+enum { ACT_NONE, ACT_HEALTH_INFO, ACT_HEAL, ACT_SHOW_POS, ACT_SAVE_POS, ACT_LOAD_POS, ACT_FORWARD, ACT_UP, ACT_SHOW_TIME, ACT_RELOAD_NATIVES, ACT_WANTED_INFO, ACT_WANTED_CLEAR, ACT_WANTED_UP, ACT_WANTED_5, ACT_MARK1, ACT_MARK2, ACT_MARK3, ACT_MARK4, ACT_MARK5, ACT_MARK6, ACT_SPAWN };
+// label: a string id from lang.h, or (vehicle list) text built at run time; arg: extra value for the action
+struct Item { int label; int action; bool* toggle; const char* needs[4]; int arg; const wchar_t* text; };
 struct Page { int title; std::vector<Item> items; };
-// The vehicle spawn page is not confirmed in game yet and is left out of release builds.
-// Build with /DTRAINER_VEHICLE_SPAWN=1 to get it back.
-#ifndef TRAINER_VEHICLE_SPAWN
-#define TRAINER_VEHICLE_SPAWN 0
-#endif
 
 static bool t_god, t_neverWanted, t_keepHealth;
 static std::vector<Page> g_pages = {
@@ -72,17 +69,7 @@ static std::vector<Page> g_pages = {
         { S_UP, ACT_UP, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "SET_ENTITY_COORDS" } } } },
     { S_PAGE_WORLD, {
         { S_SHOW_TIME, ACT_SHOW_TIME, nullptr, { "GET_CLOCK_HOURS", "GET_CLOCK_MINUTES", "GET_CLOCK_SECONDS" } } } },
-#if TRAINER_VEHICLE_SPAWN
-    { S_PAGE_VEHICLE, {
-        { S_VEH_GANADO, ACT_SPAWN0, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } },
-        { S_VEH_BANSHEE, ACT_SPAWN1, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } },
-        { S_VEH_BUFFALO, ACT_SPAWN2, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } },
-        { S_VEH_CHEETAH, ACT_SPAWN3, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } },
-        { S_VEH_INFERNUS, ACT_SPAWN4, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } },
-        { S_VEH_SANCHEZ, ACT_SPAWN5, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } },
-        { S_VEH_LOWLINE, ACT_SPAWN6, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } },
-        { S_VEH_GRANGER, ACT_SPAWN7, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } } } },
-#endif
+    { S_PAGE_VEHICLE, {} },                                    // filled by BuildVehiclePage
     { S_PAGE_RECORD, {
         { S_MARK1, ACT_MARK1, nullptr, {} },
         { S_MARK2, ACT_MARK2, nullptr, {} },
@@ -93,7 +80,31 @@ static std::vector<Page> g_pages = {
     { S_PAGE_DIAG, {
         { S_RELOAD_NATIVES, ACT_RELOAD_NATIVES, nullptr, {} } } },
 };
-static volatile LONG g_open, g_page = -1, g_sel, g_pending;      // g_page -1 = page list
+static const int VISIBLE_ROWS = 16;
+static volatile LONG g_open, g_page = -1, g_sel, g_pending, g_pendingArg;      // g_page -1 = page list
+static Page& VehiclePage() { for (auto& p : g_pages) if (p.title == S_PAGE_VEHICLE) return p; return g_pages[0]; }
+
+// "ganado_base_spec" -> "Ganado", "lowline_police_spec" -> "Lowline (police)" (suffix in the user's language)
+static void BuildVehiclePage()
+{
+    static std::vector<std::wstring> labels;
+    const int n = (int)(sizeof g_vehicleSpecs / sizeof g_vehicleSpecs[0]);
+    labels.reserve(n);
+    for (int i = 0; i < n; ++i) {
+        std::string s = g_vehicleSpecs[i];
+        s.resize(s.size() - 5);                                                    // "_spec"
+        size_t u = s.rfind('_'); std::string kind = u == std::string::npos ? "" : s.substr(u + 1);
+        if (u != std::string::npos) s.resize(u);
+        std::wstring w(s.begin(), s.end());
+        for (auto& c : w) if (c == L'_') c = L' ';
+        if (!w.empty() && w[0] >= L'a' && w[0] <= L'z') w[0] -= 32;
+        if (kind == "police") w += T(S_VEH_POLICE); else if (kind == "taxi") w += T(S_VEH_TAXI); else if (kind == "lifeguard") w += T(S_VEH_LIFEGUARD);
+        labels.push_back(w);
+    }
+    auto& items = VehiclePage().items;
+    for (int i = 0; i < n; ++i) items.push_back({ S_PAGE_VEHICLE, ACT_SPAWN, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING" }, i, labels[i].c_str() });
+}
+static const wchar_t* Label(const Item& it) { return it.text ? it.text : T(it.label); }
 static wchar_t g_toast[160]; static DWORD g_toastUntil;
 static void Toast(const wchar_t* t, DWORD ms = 4000) { wcsncpy(g_toast, t, 159); g_toastUntil = GetTickCount() + ms; }
 
@@ -123,7 +134,30 @@ static UINT32 Joaat(const char* s)
 // 930.048.020 (image b99f876b74d4a77f) and are checked before use.
 struct Closure { void* ctx; void* invoke; void* copy; void* destroy; };
 struct alignas(32) SpawnParams { UINT8 raw[0x60]; };
-static int SpawnVehicle(UINT32 model, float x, float y, float z, float heading)
+// Diagnostic pass-through wrappers around the three closures of a request: they only log and forward.
+static UINT8* g_gameBase; static volatile LONG g_cbDone, g_cbFail, g_cbCond; static void* volatile g_lastEntity;
+static void SpawnDone(void* ctx, int id, void* entity)
+{
+    char l[160]; sprintf(l, "spawn callback: request %d created entity %p", id, entity); shviLog(l);
+    g_lastEntity = entity; InterlockedIncrement(&g_cbDone);
+    ((void (*)(void*, int, void*))(g_gameBase + 0x4ab8fc0))(ctx, id, entity);
+}
+static void SpawnFail(void* ctx, int id)
+{
+    char l[160]; sprintf(l, "spawn callback: request %d FAILED", id); shviLog(l);
+    InterlockedIncrement(&g_cbFail);
+    ((void (*)(void*, int))(g_gameBase + 0x4ab8e60))(ctx, id);
+}
+// "Is this request still wanted?" The game's own version (4ab8e10) looks the request id up in the table
+// of script promises, where a request made without a script promise is never present, so it would
+// always cancel ours. Ours is wanted until it completes.
+static bool SpawnCond(void* ctx, int id)
+{
+    LONG n = InterlockedIncrement(&g_cbCond);
+    if (n <= 4) { char l[120]; sprintf(l, "spawn callback: condition for request %d -> 1", id); shviLog(l); }
+    return true;
+}
+static int SpawnVehicle(UINT64 model, float x, float y, float z, float heading)
 {
     ShviStatus st = { sizeof(ShviStatus) }; shviGetStatus(&st);
     UINT8* base = (UINT8*)st.gameBase;
@@ -131,6 +165,7 @@ static int SpawnVehicle(UINT32 model, float x, float y, float z, float heading)
     static const UINT8 sigRequest[] = { 0x48, 0x81, 0xEC, 0x88, 0x00, 0x00, 0x00, 0xC4, 0xC1, 0x7C, 0x10, 0x01 };           // 7920b0
     if (!base || memcmp(base + 0x4ab82c0, sigNative, sizeof sigNative) || memcmp(base + 0x7920b0, sigRequest, sizeof sigRequest)) return -100;
 
+    g_gameBase = base;
     auto lockEnter   = (void (*)(void*))(base + 0x4b40);
     auto lockLeave   = (void (*)(void*))(base + 0x4d9dab0);
     auto canRequest  = (bool (*)(void*))(base + 0x4ab85f0);
@@ -143,7 +178,7 @@ static int SpawnVehicle(UINT32 model, float x, float y, float z, float heading)
     void* nativeLock = base + 0xaad44e0;
 
     static SpawnParams p; memset(&p, 0, sizeof p);
-    memcpy(p.raw + 0x00, &model, 4);                               // model hash, used directly (0x46/0x47 = 0)
+    memcpy(p.raw + 0x00, &model, 8);                               // 64-bit model key, used directly (0x46/0x47 = 0)
     UINT32 none = 0xFFFFFFFF; memcpy(p.raw + 0x1C, &none, 4);
     float pos[4] = { x, y, z, 0 }; memcpy(p.raw + 0x20, pos, 16);
     memcpy(p.raw + 0x30, &heading, 4);
@@ -167,9 +202,9 @@ static int SpawnVehicle(UINT32 model, float x, float y, float z, float heading)
         descFill(&p, &d, id);
         ctxA.id = id; memcpy(ctxA.params, p.raw, 0x60);
         ctxC.id = id; ctxC.flag = p.raw[0x39];
-        Closure A = { &ctxA, base + 0x4ab8fc0, base + 0x4ab91c0, base + 0x4380 };
-        Closure B = { &dummy, base + 0x4ab8e60, base + 0x4380, base + 0x4380 };
-        Closure C = { &ctxC, base + 0x4ab8e10, base + 0x2533cd0, base + 0x4380 };
+        Closure A = { &ctxA, (void*)SpawnDone, base + 0x4ab91c0, base + 0x4380 };
+        Closure B = { &dummy, (void*)SpawnFail, base + 0x4380, base + 0x4380 };
+        Closure C = { &ctxC, (void*)SpawnCond, base + 0x2533cd0, base + 0x4380 };
         result = request(&A, &B, &d, &C);
         if (result == -1) result = -14;
     }
@@ -184,7 +219,7 @@ static int MaxHealth(Entity e, int current)
 }
 static void SetHealth(Entity e, int hp) { invokeVoid(N("SET_ENTITY_HEALTH"), e, hp, Entity{ 0, 0 }, false, 0); }
 
-static void DoAction(int a)
+static void DoAction(int a, int arg = 0)
 {
     wchar_t b[160];
     if (a >= ACT_MARK1 && a <= ACT_MARK6) { shviMark(a - ACT_MARK1 + 1); swprintf(b, 160, T(S_T_MARK), a - ACT_MARK1 + 1); Toast(b); return; }
@@ -210,18 +245,21 @@ static void DoAction(int a)
         if (!g_haveSaved) { Toast(T(S_T_SAVE_FIRST)); break; }
         SetCoords(ped, g_saved.x, g_saved.y, g_saved.z);
         Toast(T(S_T_RETURNED)); break;
-    case ACT_SPAWN0: case ACT_SPAWN1: case ACT_SPAWN2: case ACT_SPAWN3: case ACT_SPAWN4: case ACT_SPAWN5: case ACT_SPAWN6: case ACT_SPAWN7: {
-        const char* spec = g_spawnSpecs[a - ACT_SPAWN0];
-        UINT32 model = (UINT32)invoke<int>(N("GET_VEHICLE_MODEL_FROM_SPEC"), (DWORD)Joaat(spec));
-        if (!model) { swprintf(b, 160, T(S_T_NO_MODEL), spec); Toast(b); break; }
+    case ACT_SPAWN: {
+        const char* spec = g_vehicleSpecs[arg];
+        const wchar_t* name = Label(VehiclePage().items[arg]);
+        // spec hash -> the 64-bit model key the game itself passes to the create request
+        UINT64 model = invoke<UINT64>(0x745232A5EAF4CDBFull, (DWORD)Joaat(spec));
+        int known = model ? invoke<int>(0x53852E42645E00E9ull, model) & 0xFF : 0;
+        if (!model) { swprintf(b, 160, T(S_T_NO_MODEL), name); Toast(b); break; }
         Vector3 v = Coords(ped);
         float h = invoke<float>(N("GET_ENTITY_HEADING"), ped) * 3.14159265f / 180.0f;
         int req = SpawnVehicle(model, v.x - sinf(h) * 6.0f, v.y + cosf(h) * 6.0f, v.z + 0.5f, h);
         if (req == -100) swprintf(b, 160, L"%ls", T(S_T_UNKNOWN_BUILD));
-        else if (req <= -10) swprintf(b, 160, T(S_T_REFUSED), spec, -req - 10);
-        else swprintf(b, 160, T(S_T_REQUESTED), spec, model, req);
+        else if (req <= -10) swprintf(b, 160, T(S_T_REFUSED), name, -req - 10);
+        else swprintf(b, 160, T(S_T_REQUESTED), name);
         Toast(b, 6000);
-        char line[200]; sprintf(line, "spawn %s model %08X -> %d", spec, model, req); shviLog(line);
+        char line[200]; sprintf(line, "spawn %s key %016llX known %d -> %d", spec, model, known, req); shviLog(line);
         break; }
     case ACT_FORWARD: {
         Vector3 v = Coords(ped);
@@ -254,7 +292,7 @@ static void ScriptMain()
     DWORD lastKeep = 0, lastWanted = 0;
     for (;;) {
         int a = InterlockedExchange(&g_pending, 0);
-        if (a) DoAction(a);
+        if (a) DoAction(a, g_pendingArg);
         if (t_keepHealth && GetTickCount() - lastKeep > 250 && N("PLAYER_PED_ID") && N("GET_ENTITY_HEALTH") && N("SET_ENTITY_HEALTH")) {
             lastKeep = GetTickCount();
             Entity ped = Player();
@@ -305,7 +343,7 @@ static int Paint(HDC dc, bool measure)
     bool open = g_open != 0, toast = GetTickCount() < g_toastUntil;
     if (measure) {
         int rows = 0;
-        if (open) rows = 2 + (g_page < 0 ? (int)g_pages.size() : (int)g_pages[g_page].items.size()) + (IsDiagPage() ? 6 : 0) + 1;
+        if (open) rows = 2 + (g_page < 0 ? (int)g_pages.size() : std::min((int)g_pages[g_page].items.size(), VISIBLE_ROWS)) + (IsDiagPage() ? 6 : 0) + 1;
         if (toast) rows += 1;
         return rows * ROW;
     }
@@ -314,14 +352,17 @@ static int Paint(HDC dc, bool measure)
         SelectObject(dc, g_fontBold);
         Line(dc, y, L"NATIVE TRAINER VI", acc, false, L"ScriptHookVI");
         SelectObject(dc, g_font);
-        Line(dc, y, g_page < 0 ? T(S_MAIN_MENU) : T(g_pages[g_page].title), dim);
+        int count = g_page < 0 ? 0 : (int)g_pages[g_page].items.size(), sel = g_sel;
+        int top = count > VISIBLE_ROWS ? std::max(0, std::min(sel - VISIBLE_ROWS / 2, count - VISIBLE_ROWS)) : 0;
+        if (count > VISIBLE_ROWS) { swprintf(b, 200, L"%d / %d", sel + 1, count); Line(dc, y, T(g_pages[g_page].title), dim, false, b); }
+        else Line(dc, y, g_page < 0 ? T(S_MAIN_MENU) : T(g_pages[g_page].title), dim);
         if (g_page < 0) {
             for (int i = 0; i < (int)g_pages.size(); ++i) Line(dc, y, T(g_pages[i].title), text, i == g_sel, L"›");
         } else {
             auto& items = g_pages[g_page].items;
-            for (int i = 0; i < (int)items.size(); ++i) {
+            for (int i = top; i < (int)items.size() && i < top + VISIBLE_ROWS; ++i) {
                 const wchar_t* right = !Mapped(items[i]) ? T(S_NOT_MAPPED) : items[i].toggle ? (*items[i].toggle ? T(S_ON) : T(S_OFF)) : nullptr;
-                Line(dc, y, T(items[i].label), Mapped(items[i]) ? text : dim, i == g_sel, right);
+                Line(dc, y, Label(items[i]), Mapped(items[i]) ? text : dim, i == g_sel, right);
             }
             if (IsDiagPage()) {
                 ShviStatus s = { sizeof(ShviStatus) }; shviGetStatus(&s);
@@ -334,7 +375,7 @@ static int Paint(HDC dc, bool measure)
                 swprintf(b, 200, T(S_DIAG_MAPPED), mapped, (int)(sizeof g_names / sizeof g_names[0])); Line(dc, y, b, dim);
             }
         }
-        Line(dc, y, T(S_HELP), dim);
+        Line(dc, y, count > VISIBLE_ROWS ? T(S_HELP_LONG) : T(S_HELP), dim);
     }
     if (toast) Line(dc, y, g_toast, acc);
     return y;
@@ -356,13 +397,25 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l)
 }
 
 static bool Pressed(int vk, bool* was) { bool d = (GetAsyncKeyState(vk) & 0x8000) != 0; bool p = d && !*was; *was = d; return p; }
+// Like Pressed, but repeats while the key is held (for long lists).
+static bool Repeating(int vk, DWORD* since)
+{
+    bool d = (GetAsyncKeyState(vk) & 0x8000) != 0; DWORD now = GetTickCount();
+    if (!d) { *since = 0; return false; }
+    if (!*since) { *since = now + 350; return true; }
+    if ((int)(now - *since) >= 0) { *since = now + 45; return true; }
+    return false;
+}
+
 
 static void HandleKeys()
 {
     static bool k[16];
     bool toggle = Pressed(VK_F4, &k[0]);
-    bool up = Pressed(VK_NUMPAD8, &k[1]) | Pressed(VK_UP, &k[2]);
-    bool down = Pressed(VK_NUMPAD2, &k[3]) | Pressed(VK_DOWN, &k[4]);
+    static DWORD rep[4];
+    bool up = Repeating(VK_NUMPAD8, &rep[0]) | Repeating(VK_UP, &rep[1]);
+    bool down = Repeating(VK_NUMPAD2, &rep[2]) | Repeating(VK_DOWN, &rep[3]);
+    bool pgUp = Pressed(VK_PRIOR, &k[9]) | Pressed(VK_NUMPAD9, &k[10]), pgDown = Pressed(VK_NEXT, &k[11]) | Pressed(VK_NUMPAD3, &k[12]);
     bool ok = Pressed(VK_NUMPAD5, &k[5]) | Pressed(VK_RETURN, &k[6]);
     bool back = Pressed(VK_NUMPAD0, &k[7]) | Pressed(VK_BACK, &k[8]);
     if (toggle) { g_open = !g_open; return; }
@@ -370,6 +423,8 @@ static void HandleKeys()
     int count = g_page < 0 ? (int)g_pages.size() : (int)g_pages[g_page].items.size();
     if (up) g_sel = (g_sel + count - 1) % count;
     if (down) g_sel = (g_sel + 1) % count;
+    if (pgUp) g_sel = std::max(0, (int)g_sel - VISIBLE_ROWS);
+    if (pgDown) g_sel = std::min(count - 1, (int)g_sel + VISIBLE_ROWS);
     if (back) { if (g_page < 0) g_open = 0; else { g_sel = g_page; g_page = -1; } }
     if (ok) {
         if (g_page < 0) { g_page = g_sel; g_sel = 0; return; }
@@ -379,7 +434,7 @@ static void HandleKeys()
         if (!s.ticks && it.action != ACT_RELOAD_NATIVES) { Toast(T(S_T_NO_TICK)); return; }
         if (it.toggle) *it.toggle = !*it.toggle;
         else if ((it.action == ACT_RELOAD_NATIVES && !s.ticks) || (it.action >= ACT_MARK1 && it.action <= ACT_MARK6)) DoAction(it.action);
-        else InterlockedExchange(&g_pending, it.action);
+        else { g_pendingArg = it.arg; InterlockedExchange(&g_pending, it.action); }
     }
 }
 
@@ -418,6 +473,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID)
     if (reason == DLL_PROCESS_ATTACH) {
         g_mod = inst;
         SetLanguage(shviLanguage());
+        BuildVehiclePage();                                    // after SetLanguage: labels carry translated suffixes
         GetModuleFileNameW(inst, g_dir, MAX_PATH);
         wchar_t* slash = wcsrchr(g_dir, L'\\'); if (slash) *slash = 0;
         scriptRegister(inst, ScriptMain);

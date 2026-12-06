@@ -242,6 +242,34 @@ UINT32 model = (UINT32)invoke<int>(GET_VEHICLE_MODEL_FROM_SPEC, (DWORD)Joaat("ba
 Not identified yet (the trainer asks for them; they resolve to `0`): `SET_ENTITY_INVINCIBLE`,
 `SET_CLOCK_TIME`. Contributions welcome.
 
+### Case study: how the trainer spawns vehicles
+
+Vehicle spawning in NativeTrainerVI (confirmed working on title build 930.048.020) shows what it takes when
+a native cannot simply be called. Read the code in [`trainer/trainer.cpp`](../trainer/trainer.cpp)
+(`SpawnVehicle`, `ACT_SPAWN`) alongside this.
+
+1. **Pick a variant.** GTA VI identifies a vehicle variant by a *spec* name such as `banshee_base_spec` or
+   `lowline_police_spec`. The 319 spec names of this build are listed in
+   [`trainer/vehicles.h`](../trainer/vehicles.h); the menu labels are made from them.
+2. **Spec → model key.** The native `745232A5EAF4CDBF` takes `(DWORD)joaat(spec)` and returns the **64-bit
+   model key** that the game itself passes to its create request (`0` = this game has no such vehicle).
+   `53852E42645E00E9` takes that key and reports whether the model is known; the trainer only logs it.
+   Neither has a name in the shared table yet.
+3. **Create request.** The script native that creates a vehicle (`E964952958DEF7B3`) wraps the request in a
+   script callback object that a mod cannot supply. So the trainer calls the game's own, non-script request
+   function directly and fills in its parameters (model key, position 6 m in front of the player, heading) the
+   way the native does — minus the script part. This uses **fixed addresses inside the game image**; before
+   anything is called, the bytes at two of them are compared with known signatures, and on any other build
+   the trainer refuses (*"This game build is not recognised"*).
+4. **Callbacks.** The request takes three closures: *done*, *failed* and *still wanted?*. The trainer passes
+   small wrappers for *done* / *failed* that log (`spawn callback: ...`) and then forward to the game's own
+   handlers. The game's own *still wanted?* check looks the request up among script promises, where a
+   request without one is never found — so it would always cancel. The trainer's version answers "yes"
+   until the request completes. That was the missing piece that made spawning work.
+
+Calling internal game functions like this is fragile: it is tied to one build, and a wrong address or
+argument crashes the game, not only your script. Prefer natives whenever one does the job.
+
 ## 8. Keyboard input
 
 ```cpp

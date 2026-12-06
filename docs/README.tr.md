@@ -43,7 +43,7 @@ Bu, topluluk tarafından yapılmış, erken aşamadaki bir projedir. Lütfen kur
 | Oyuncu: can, konum, ışınlanma | Çalışıyor. |
 | Aranma seviyesi: okuma, sıfırlama, "hiç aranma" | Çalışıyor. Seviyeyi yükseltmek (+1 yıldız, 5 yıldız) **deneyseldir**. |
 | Oyun saati (okuma) | Çalışıyor. Saati ayarlama henüz eşlenmedi. |
-| Araç çıkarma (spawn) | **Bu sürümde kapalı.** Oyunun dahili istek fonksiyonunu yalnızca 930.048.020 oyun sürümünde geçerli sabit adreslerden çağıran deneysel kod; oyunda henüz doğrulanmadı. Geliştiriciler denemek için trainer'ı `/DTRAINER_VEHICLE_SPAWN=1` ile derleyebilir. |
+| Araç çıkarma (spawn) | Çalışıyor (oyunda doğrulandı). *Araç çağır* sayfası 930.048.020 oyun sürümündeki 319 araç çeşidinin hepsini listeler ve seçileni 6 m önüne koyar. Oyunun dahili oluşturma isteğini yalnızca bu sürümde geçerli sabit adreslerden kullanır: adresler önce kontrol edilir, başka bir sürümde hiçbir şey istenmez. |
 | Ölümsüzlük | Henüz yok (native'i tespit edilmedi). |
 | Silah verme | **Çözülmedi.** Trainer'daki *Kayıt* sayfası, ilgili native'lerin bulunmasına yardım etmek için var. |
 | Script global'leri (`getGlobalPtr`) | Yok; `nullptr` döndürür. |
@@ -107,10 +107,11 @@ Her mod, `mods` altında **kendi klasöründe** durur:
 | `Num8` / `Num2` veya `↑` / `↓` | gezin |
 | `Num5` veya `Enter` | seç |
 | `Num0` veya `Backspace` | geri |
+| `PgUp` / `PgDn` | uzun listelerde sayfa yukarı / aşağı (kaydırmak için `↑` / `↓` basılı tut) |
 
 Sayfalar: **Oyuncu** (can bilgisi, canı doldur, canı sürekli dolu tut, ölümsüzlük), **Aranma** (göster,
 sıfırla, hiç aranma, +1 yıldız, 5 yıldız), **Işınlanma** (konumu göster / kaydet / kayıtlı konuma dön,
-5 metre ileri, 3 metre yukarı), **Dünya** (oyun saati), **Kayıt** (native
+5 metre ileri, 3 metre yukarı), **Dünya** (oyun saati), **Araç çağır** (319 araç, kaydırmalı liste), **Kayıt** (native
 bulmak için numaralı işaretler, bkz. [geliştirici rehberi](DEVELOPING.md#discovering-new-natives)) ve
 **Tanılama** (çekirdek durumu, native eşlemelerini yeniden oku).
 

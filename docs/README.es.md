@@ -43,7 +43,7 @@ Este es un proyecto temprano hecho por la comunidad. Léelo antes de instalarlo.
 | Jugador: salud, posición, teletransporte | Funciona. |
 | Nivel de búsqueda: leer, borrar, "nunca buscado" | Funciona. Subir el nivel (+1 estrella, 5 estrellas) es **experimental**. |
 | Reloj del juego (lectura) | Funciona. Cambiar la hora aún no está mapeado. |
-| Generar vehículos | **Desactivado en esta versión.** Código experimental que llama a la función interna de petición del juego en direcciones fijas válidas solo para la build del título 930.048.020; aún no confirmado en el juego. Los desarrolladores pueden compilar el trainer con `/DTRAINER_VEHICLE_SPAWN=1` para probarlo. |
+| Generar vehículos | Funciona (confirmado en el juego). La página *Generar vehículo* lista las 319 variantes de vehículos de la build del título 930.048.020 y pone la elegida 6 m delante de ti. Usa la petición interna de creación del juego en direcciones fijas válidas solo para esta build: se comprueban primero y en cualquier otra build no se pide nada. |
 | Invencibilidad | Aún no disponible (su native no se ha identificado). |
 | Dar armas | **Sin resolver.** La página *Registro* del trainer existe para ayudar a encontrar los natives implicados. |
 | Variables globales de script (`getGlobalPtr`) | No disponible; devuelve `nullptr`. |
@@ -105,10 +105,11 @@ Cada mod vive en **su propia carpeta** dentro de `mods`:
 | `Num8` / `Num2` o `↑` / `↓` | moverse |
 | `Num5` o `Enter` | elegir |
 | `Num0` o `Backspace` | atrás |
+| `PgUp` / `PgDn` | página arriba / abajo en listas largas (mantén `↑` / `↓` para desplazarte) |
 
 Páginas: **Jugador** (mostrar salud, recargar salud, mantener la salud al máximo, invencibilidad), **Nivel de búsqueda** (mostrar,
 borrar, nunca buscado, +1 estrella, 5 estrellas), **Teletransporte** (mostrar / guardar posición, volver a la posición guardada, 5 metros adelante, 3 metros arriba),
-**Mundo** (hora del juego), **Registro** (marcadores numerados para encontrar natives,
+**Mundo** (hora del juego), **Generar vehículo** (319 vehículos, lista desplazable), **Registro** (marcadores numerados para encontrar natives,
 consulta la [guía para desarrolladores](DEVELOPING.md#discovering-new-natives)) y **Diagnóstico** (estado del núcleo,
 recargar asignaciones de natives).
 

@@ -41,7 +41,7 @@ This is an early, community-made project. Please read this before you install it
 | Player: health, position, teleport | Working. |
 | Wanted level: read, clear, "never wanted" | Working. Raising the level (+1 star, 5 stars) is **experimental**. |
 | Game clock (read) | Working. Setting the time is not mapped yet. |
-| Vehicle spawn | **Disabled in this release.** Experimental code that calls the game's internal request function at fixed addresses valid only for title build 930.048.020; not confirmed in game yet. Developers can build the trainer with `/DTRAINER_VEHICLE_SPAWN=1` to try it. |
+| Vehicle spawn | Working (confirmed in game). The *Spawn vehicle* page lists all 319 vehicle variants of title build 930.048.020 and puts the chosen one 6 m in front of you. It uses the game's internal create request at fixed addresses that are only valid for this build: they are checked first, and on any other build nothing is requested. |
 | Invincibility | Not available yet (its native has not been identified). |
 | Giving weapons | **Not solved.** The trainer's *Record* page exists to help find the natives involved. |
 | Script globals (`getGlobalPtr`) | Not available; returns `nullptr`. |
@@ -103,10 +103,11 @@ Every mod lives in **its own folder** under `mods`:
 | `Num8` / `Num2` or `↑` / `↓` | move |
 | `Num5` or `Enter` | select |
 | `Num0` or `Backspace` | back |
+| `PgUp` / `PgDn` | page up / down in long lists (hold `↑` / `↓` to scroll) |
 
 Pages: **Player** (health info, refill health, keep health full, invincibility), **Wanted level** (show,
 clear, never wanted, +1 star, 5 stars), **Teleport** (show / save / load position, 5 m forward, 3 m up),
-**World** (game time), **Record** (numbered markers for finding natives,
+**World** (game time), **Spawn vehicle** (319 vehicles, scrolling list), **Record** (numbered markers for finding natives,
 see the [developer guide](docs/DEVELOPING.md#discovering-new-natives)) and **Diagnostics** (core status,
 reload native mappings).
 
