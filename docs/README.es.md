@@ -40,12 +40,12 @@ Este es un proyecto temprano hecho por la comunidad. Léelo antes de instalarlo.
 | Área | Estado |
 | --- | --- |
 | Búsqueda de natives, script tick, fibers, carga de mods | Funciona. La tabla de natives se lee del código del juego en tiempo de ejecución; no se modifica nada en el disco. |
-| Jugador: salud, posición, teletransporte | Funciona. |
+| Jugador: salud, posición, teletransporte | Funciona. *Teletransporte a un lugar* tiene 7 puntos fijos y 32 lugares con nombre cuya posición resuelve el propio juego en tiempo de ejecución (si el juego no tiene posición para un lugar, se avisa y no pasa nada). |
 | Nivel de búsqueda: leer, borrar, "nunca buscado" | Funciona. Subir el nivel (+1 estrella, 5 estrellas) es **experimental**. |
-| Reloj del juego (lectura) | Funciona. Cambiar la hora aún no está mapeado. |
+| Reloj del juego | Funciona: leer la hora y ponerla a las 00:00 / 06:00 / 12:00 / 18:00. |
 | Generar vehículos | Funciona (confirmado en el juego). La página *Generar vehículo* lista las 319 variantes de vehículos de la build del título 930.048.020 y pone la elegida 6 m delante de ti. Usa la petición interna de creación del juego en direcciones fijas válidas solo para esta build: se comprueban primero y en cualquier otra build no se pide nada. |
 | Invencibilidad | Aún no disponible (su native no se ha identificado). |
-| Dar armas | **Sin resolver.** La página *Registro* del trainer existe para ayudar a encontrar los natives implicados. |
+| Dar armas | **Funciona hasta el límite de carga del juego** (confirmado en el juego). La página *Dar arma* lista 95 armas. Las reglas de carga del propio juego siguen aplicándose (por ejemplo, solo dos armas largas): un arma para una ranura ocupada se rechaza y todavía no se conoce forma de evitarlo. Igual que la generación de vehículos, usa funciones internas del juego en direcciones fijas que se comprueban antes y solo funcionan en la build del título 930.048.020. |
 | Variables globales de script (`getGlobalPtr`) | No disponible; devuelve `nullptr`. |
 
 Es importante saber:
@@ -108,8 +108,8 @@ Cada mod vive en **su propia carpeta** dentro de `mods`:
 | `PgUp` / `PgDn` | página arriba / abajo en listas largas (mantén `↑` / `↓` para desplazarte) |
 
 Páginas: **Jugador** (mostrar salud, recargar salud, mantener la salud al máximo, invencibilidad), **Nivel de búsqueda** (mostrar,
-borrar, nunca buscado, +1 estrella, 5 estrellas), **Teletransporte** (mostrar / guardar posición, volver a la posición guardada, 5 metros adelante, 3 metros arriba),
-**Mundo** (hora del juego), **Generar vehículo** (319 vehículos, lista desplazable), **Registro** (marcadores numerados para encontrar natives,
+borrar, nunca buscado, +1 estrella, 5 estrellas), **Teletransporte** (mostrar / guardar posición, volver a la posición guardada, 5 metros adelante, 3 metros arriba), **Teletransporte a un lugar** (7 puntos fijos, 32 lugares con nombre),
+**Mundo** (mostrar la hora del juego, ponerla a las 00/06/12/18 h), **Generar vehículo** (319 vehículos, lista desplazable), **Dar arma** (95 armas), **Registro** (marcadores numerados del 1 al 10 para encontrar natives,
 consulta la [guía para desarrolladores](DEVELOPING.md#discovering-new-natives)) y **Diagnóstico** (estado del núcleo,
 recargar asignaciones de natives).
 

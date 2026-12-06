@@ -239,8 +239,18 @@ static UINT32 Joaat(const char* s)
 UINT32 model = (UINT32)invoke<int>(GET_VEHICLE_MODEL_FROM_SPEC, (DWORD)Joaat("banshee_base_spec"));
 ```
 
-Not identified yet (the trainer asks for them; they resolve to `0`): `SET_ENTITY_INVINCIBLE`,
-`SET_CLOCK_TIME`. Contributions welcome.
+Not identified yet (the trainer asks for them; they resolve to `0`): `SET_ENTITY_INVINCIBLE`.
+Contributions welcome.
+
+**Natives the trainer calls by hash** (confirmed in game, but not in the shared name table yet; the names in the
+first column only describe them):
+
+| What it does | Hash | Signature | Notes |
+| --- | --- | --- | --- |
+| set the game clock | `88FE2CC95483DAE3` | `(int hour, int minute, int second)` | the trainer's `SET_CLOCK_TIME` |
+| place id → world position | `46672075B8E14E2E` | `(DWORD placeId) -> Vector3` | place id = `joaat` of the place's name key; a zero vector means the game has no position for it |
+| vehicle spec → model key | `745232A5EAF4CDBF` | `(DWORD specHash) -> UINT64` | 64-bit model key used by the create request; `0` = no such vehicle |
+| is model known | `53852E42645E00E9` | `(UINT64 modelKey) -> int` | low byte only; the trainer just logs it |
 
 ### Case study: how the trainer spawns vehicles
 
@@ -269,6 +279,22 @@ a native cannot simply be called. Read the code in [`trainer/trainer.cpp`](../tr
 
 Calling internal game functions like this is fragile: it is tied to one build, and a wrong address or
 argument crashes the game, not only your script. Prefer natives whenever one does the job.
+
+### Case study: giving weapons, and the carry limit
+
+Weapon giving (confirmed in game) works the same way as vehicle spawning. The script native for it
+(`F6B90B9A3B4F8493`) also ends in a script callback object a mod cannot supply, so `GiveWeapon` in
+[`trainer/trainer.cpp`](../trainer/trainer.cpp) runs the native's two inner steps itself: one internal game
+function turns the options into a request, a second queues the request for the ped's inventory. The options
+block (0x30 bytes, as the game's scripts pass it) carries the weapon spec hash (`joaat` of a name from
+[`trainer/weapons.h`](../trainer/weapons.h), 95 entries), the ammo mode and amount, an inventory slot id
+(0 = the game's default) and a placement value. Both functions sit at fixed addresses that are checked
+against byte signatures before use, so this only works on title build 930.048.020.
+
+**Limitation:** the weapon goes to the ped's carried weapons, and the game's own carry rules still apply
+(for example only two long guns). A request for a slot that is already full is refused (the trainer reports
+the step). Other placement values and other inventory slot ids were tried in game and did not get around
+it; no way past the limit is known yet.
 
 ## 8. Keyboard input
 

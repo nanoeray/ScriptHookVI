@@ -50,7 +50,7 @@ static constexpr StrRow g_strings[] = {
     { S_PAGE_VEHICLE,  { L"SPAWN VEHICLE", L"ARAÇ ÇAĞIR", L"FAHRZEUG RUFEN", L"GENERAR VEHÍCULO", L"ВЫЗОВ ТРАНСПОРТА" } },
     { S_PAGE_RECORD,   { L"RECORD (for finding natives)", L"KAYIT (native bulmak için)", L"AUFZEICHNUNG (Natives finden)", L"REGISTRO (para encontrar natives)", L"ЗАПИСЬ (для поиска нативов)" } },
     { S_PAGE_DIAG,     { L"DIAGNOSTICS", L"TANILAMA", L"DIAGNOSE", L"DIAGNÓSTICO", L"ДИАГНОСТИКА" } },
-    { S_PAGE_PLACES,   { L"TELEPORT TO PLACE", L"YERE IŞINLAN", L"ZU ORT TELEPORTIEREN", L"TELETRANSPORTE A LUGAR", L"ТЕЛЕПОРТ В МЕСТО" } },
+    { S_PAGE_PLACES,   { L"TELEPORT TO PLACE", L"YERE IŞINLAN", L"ZU EINEM ORT TELEPORTIEREN", L"TELETRANSPORTE A UN LUGAR", L"ТЕЛЕПОРТ В МЕСТО" } },
     { S_PAGE_WEAPONS,  { L"GIVE WEAPON", L"SİLAH VER", L"WAFFE GEBEN", L"DAR ARMA", L"ВЫДАТЬ ОРУЖИЕ" } },
     // ---------------------------------------------------------------------------------------------- player
     { S_HEALTH_INFO,   { L"Show health", L"Can bilgisini göster", L"Gesundheit anzeigen", L"Mostrar salud", L"Показать здоровье" } },
@@ -96,7 +96,7 @@ static constexpr StrRow g_strings[] = {
     { S_MARK8, { L"8: the weather changed", L"8: hava değişti", L"8: das Wetter hat sich geändert", L"8: cambió el clima", L"8: погода изменилась" } },
     { S_MARK9, { L"9: set / moved / removed a map waypoint", L"9: haritaya işaret koydum / taşıdım / kaldırdım", L"9: Wegpunkt gesetzt / verschoben / entfernt",
                  L"9: puse / moví / quité un punto en el mapa", L"9: поставил / передвинул / убрал метку на карте" } },
-    { S_MARK10, { L"10: a person / animal appeared", L"10: bir kişi / hayvan belirdi", L"10: eine Person / ein Tier ist erschienen", L"10: apareció una persona / un animal", L"10: появился человек / животное" } },
+    { S_MARK10, { L"10: a person / animal appeared", L"10: bir kişi / hayvan belirdi", L"10: eine Person / ein Tier ist erschienen", L"10: apareció una persona / un animal", L"10: появился человек или животное" } },
     // ---------------------------------------------------------------------------------------------- diagnostics
     { S_RELOAD_NATIVES, { L"Reload native mappings", L"Native eşlemelerini yeniden oku", L"Native-Zuordnungen neu laden", L"Recargar asignaciones de natives", L"Перечитать сопоставления нативов" } },
     // ---------------------------------------------------------------------------------------------- menu chrome
@@ -163,10 +163,10 @@ static constexpr StrRow g_strings[] = {
     { S_T_NO_PLACE,    { L"%s: the game has no position for this place", L"%s: oyunda bu yerin konumu yok", L"%s: das Spiel kennt keine Position für diesen Ort",
                          L"%s: el juego no tiene posición para este lugar", L"%s: в игре нет координат этого места" } },
     { S_T_TIME_SET,    { L"Time set to %02d:00 (now reads %02d:%02d)", L"Saat %02d:00 yapıldı (şimdi okunan: %02d:%02d)", L"Zeit auf %02d:00 gesetzt (jetzt: %02d:%02d)",
-                         L"Hora puesta a las %02d:00 (ahora: %02d:%02d)", L"Время установлено на %02d:00 (сейчас: %02d:%02d)" } },
-    { S_T_WEAPON_GIVEN,   { L"%s given", L"%s verildi", L"%s erhalten", L"%s entregada", L"%s выдано" } },
-    { S_T_WEAPON_REFUSED, { L"%s: not added (carry slot full or unknown weapon, step %d)", L"%s: eklenmedi (taşıma slotu dolu ya da silah bilinmiyor, adım %d)", L"%s: nicht hinzugefügt (Trageplatz voll oder Waffe unbekannt, Schritt %d)",
-                            L"%s: no añadida (ranura llena o arma desconocida, paso %d)", L"%s: не добавлено (слот занят или оружие неизвестно, шаг %d)" } },
+                         L"Hora puesta a las %02d:00 (ahora: %02d:%02d)", L"Время установлено: %02d:00 (сейчас: %02d:%02d)" } },
+    { S_T_WEAPON_GIVEN,   { L"%s given", L"%s verildi", L"%s erhalten", L"Arma entregada: %s", L"Выдано: %s" } },
+    { S_T_WEAPON_REFUSED, { L"%s: not added (carry slot full or unknown weapon, step %d)", L"%s: eklenmedi (taşıma slotu dolu ya da silah bilinmiyor, adım %d)", L"%s: nicht hinzugefügt (kein freier Waffenplatz oder Waffe unbekannt, Schritt %d)",
+                            L"%s: no se añadió (ranura ocupada o arma desconocida, paso %d)", L"%s: не выдано (слот занят или оружие неизвестно, шаг %d)" } },
 };
 
 // Every enum value has exactly one row, in enum order.

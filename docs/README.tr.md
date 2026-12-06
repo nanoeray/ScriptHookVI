@@ -40,12 +40,12 @@ Bu, topluluk tarafından yapılmış, erken aşamadaki bir projedir. Lütfen kur
 | Alan | Durum |
 | --- | --- |
 | Native bulma, script tick, fiber'lar, mod yükleme | Çalışıyor. Native tablosu çalışma anında oyunun kodundan okunur; diskteki hiçbir şey değiştirilmez. |
-| Oyuncu: can, konum, ışınlanma | Çalışıyor. |
+| Oyuncu: can, konum, ışınlanma | Çalışıyor. *Yere ışınlan* sayfasında 7 sabit nokta ve konumunu oyunun kendisinin çalışma anında bulduğu 32 adlandırılmış yer var (oyunun konum vermediği yer bildirilir, hiçbir şey olmaz). |
 | Aranma seviyesi: okuma, sıfırlama, "hiç aranma" | Çalışıyor. Seviyeyi yükseltmek (+1 yıldız, 5 yıldız) **deneyseldir**. |
-| Oyun saati (okuma) | Çalışıyor. Saati ayarlama henüz eşlenmedi. |
+| Oyun saati | Çalışıyor: saati okuma ve 00:00 / 06:00 / 12:00 / 18:00 yapma. |
 | Araç çıkarma (spawn) | Çalışıyor (oyunda doğrulandı). *Araç çağır* sayfası 930.048.020 oyun sürümündeki 319 araç çeşidinin hepsini listeler ve seçileni 6 m önüne koyar. Oyunun dahili oluşturma isteğini yalnızca bu sürümde geçerli sabit adreslerden kullanır: adresler önce kontrol edilir, başka bir sürümde hiçbir şey istenmez. |
 | Ölümsüzlük | Henüz yok (native'i tespit edilmedi). |
-| Silah verme | **Çözülmedi.** Trainer'daki *Kayıt* sayfası, ilgili native'lerin bulunmasına yardım etmek için var. |
+| Silah verme | **Oyunun taşıma sınırına kadar çalışıyor** (oyunda doğrulandı). *Silah ver* sayfasında 95 silah var. Oyunun kendi taşıma kuralları yine geçerli (örneğin yalnızca iki uzun silah): dolu bir slot için istenen silah reddedilir ve bunu aşmanın bir yolu henüz bilinmiyor. Araç çıkarma gibi, önce kontrol edilen ve yalnızca 930.048.020 oyun sürümünde çalışan sabit adreslerdeki dahili oyun fonksiyonlarını kullanır. |
 | Script global'leri (`getGlobalPtr`) | Yok; `nullptr` döndürür. |
 
 Bilinmesi gerekenler:
@@ -111,8 +111,7 @@ Her mod, `mods` altında **kendi klasöründe** durur:
 
 Sayfalar: **Oyuncu** (can bilgisi, canı doldur, canı sürekli dolu tut, ölümsüzlük), **Aranma** (göster,
 sıfırla, hiç aranma, +1 yıldız, 5 yıldız), **Işınlanma** (konumu göster / kaydet / kayıtlı konuma dön,
-5 metre ileri, 3 metre yukarı), **Dünya** (oyun saati), **Araç çağır** (319 araç, kaydırmalı liste), **Kayıt** (native
-bulmak için numaralı işaretler, bkz. [geliştirici rehberi](DEVELOPING.md#discovering-new-natives)) ve
+5 metre ileri, 3 metre yukarı), **Yere ışınlan** (7 sabit nokta, 32 adlandırılmış yer), **Dünya** (oyun saatini göster, 00/06/12/18 yap), **Araç çağır** (319 araç, kaydırmalı liste), **Silah ver** (95 silah), **Kayıt** (native bulmak için 1–10 numaralı işaretler, bkz. [geliştirici rehberi](DEVELOPING.md#discovering-new-natives)) ve
 **Tanılama** (çekirdek durumu, native eşlemelerini yeniden oku).
 
 Native'leri henüz bilinmeyen bir öğe *eşlenmedi* olarak gösterilir ve hiçbir şey yapmaz. Menü, oyunun

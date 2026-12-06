@@ -38,12 +38,12 @@ This is an early, community-made project. Please read this before you install it
 | Area | State |
 | --- | --- |
 | Finding natives, script tick, fibers, mod loading | Working. The native table is read from the game's code at run time; nothing on disk is changed. |
-| Player: health, position, teleport | Working. |
+| Player: health, position, teleport | Working. *Teleport to place* has 7 fixed points and 32 named places whose positions the game itself resolves at run time (a place it has no position for is reported, nothing happens). |
 | Wanted level: read, clear, "never wanted" | Working. Raising the level (+1 star, 5 stars) is **experimental**. |
-| Game clock (read) | Working. Setting the time is not mapped yet. |
+| Game clock | Working: read the time, and set it to 00:00 / 06:00 / 12:00 / 18:00. |
 | Vehicle spawn | Working (confirmed in game). The *Spawn vehicle* page lists all 319 vehicle variants of title build 930.048.020 and puts the chosen one 6 m in front of you. It uses the game's internal create request at fixed addresses that are only valid for this build: they are checked first, and on any other build nothing is requested. |
 | Invincibility | Not available yet (its native has not been identified). |
-| Giving weapons | **Not solved.** The trainer's *Record* page exists to help find the natives involved. |
+| Giving weapons | **Working up to the game's carry limit** (confirmed in game). The *Give weapon* page lists 95 weapons. The game's own carry rules still apply (for example only two long guns): a weapon for a full slot is refused, and no way around that is known yet. Like vehicle spawn it uses internal game functions at fixed addresses that are checked first and work only on title build 930.048.020. |
 | Script globals (`getGlobalPtr`) | Not available; returns `nullptr`. |
 
 Important to know:
@@ -106,8 +106,8 @@ Every mod lives in **its own folder** under `mods`:
 | `PgUp` / `PgDn` | page up / down in long lists (hold `↑` / `↓` to scroll) |
 
 Pages: **Player** (health info, refill health, keep health full, invincibility), **Wanted level** (show,
-clear, never wanted, +1 star, 5 stars), **Teleport** (show / save / load position, 5 m forward, 3 m up),
-**World** (game time), **Spawn vehicle** (319 vehicles, scrolling list), **Record** (numbered markers for finding natives,
+clear, never wanted, +1 star, 5 stars), **Teleport** (show / save / load position, 5 m forward, 3 m up), **Teleport to place** (7 fixed points, 32 named places),
+**World** (show game time, set it to 00/06/12/18 h), **Spawn vehicle** (319 vehicles, scrolling list), **Give weapon** (95 weapons), **Record** (numbered markers 1–10 for finding natives,
 see the [developer guide](docs/DEVELOPING.md#discovering-new-natives)) and **Diagnostics** (core status,
 reload native mappings).
 

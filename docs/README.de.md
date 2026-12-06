@@ -40,12 +40,12 @@ Dies ist ein frühes Projekt aus der Community. Bitte lies diesen Abschnitt, bev
 | Bereich | Stand |
 | --- | --- |
 | Natives finden, Script-Tick, Fibers, Laden von Mods | Funktioniert. Die Native-Tabelle wird zur Laufzeit aus dem Code des Spiels gelesen; auf der Festplatte wird nichts verändert. |
-| Spieler: Gesundheit, Position, Teleport | Funktioniert. |
+| Spieler: Gesundheit, Position, Teleport | Funktioniert. *Zu einem Ort teleportieren* bietet 7 feste Punkte und 32 benannte Orte, deren Position das Spiel selbst zur Laufzeit liefert (kennt es für einen Ort keine Position, wird das gemeldet und nichts passiert). |
 | Fahndungslevel: lesen, löschen, „nie gesucht“ | Funktioniert. Das Erhöhen des Levels (+1 Stern, 5 Sterne) ist **experimentell**. |
-| Spieluhr (lesen) | Funktioniert. Das Setzen der Uhrzeit ist noch nicht zugeordnet. |
+| Spieluhr | Funktioniert: Uhrzeit lesen und auf 00:00 / 06:00 / 12:00 / 18:00 stellen. |
 | Fahrzeug spawnen | Funktioniert (im Spiel bestätigt). Die Seite *Fahrzeug rufen* listet alle 319 Fahrzeugvarianten von Title-Build 930.048.020 und setzt das gewählte 6 m vor dich. Sie nutzt die interne Erstellungsanfrage des Spiels an festen Adressen, die nur für diesen Build gelten: Sie werden zuerst geprüft, bei jedem anderen Build wird nichts angefordert. |
 | Unverwundbarkeit | Noch nicht verfügbar (die zugehörige Native ist noch nicht identifiziert). |
-| Waffen geben | **Nicht gelöst.** Die Seite *Aufzeichnung* des Trainers soll helfen, die beteiligten Natives zu finden. |
+| Waffen geben | **Funktioniert bis zum Tragelimit des Spiels** (im Spiel bestätigt). Die Seite *Waffe geben* listet 95 Waffen. Die Trageregeln des Spiels gelten weiterhin (zum Beispiel nur zwei Langwaffen): eine Waffe für einen belegten Platz wird abgelehnt, ein Weg daran vorbei ist noch nicht bekannt. Wie das Fahrzeug-Spawnen nutzt es interne Spielfunktionen an festen Adressen, die zuerst geprüft werden und nur mit Title-Build 930.048.020 funktionieren. |
 | Script-Globals (`getGlobalPtr`) | Nicht verfügbar; gibt `nullptr` zurück. |
 
 Wichtig zu wissen:
@@ -111,7 +111,7 @@ Jede Mod liegt in **ihrem eigenen Ordner** unter `mods`:
 
 Seiten: **Spieler** (Gesundheit anzeigen, Gesundheit auffüllen, Gesundheit immer voll, Unverwundbarkeit),
 **Fahndungslevel** (anzeigen, löschen, nie gesucht, +1 Stern, 5 Sterne), **Teleport** (Position anzeigen /
-speichern / zur gespeicherten Position, 5 Meter vorwärts, 3 Meter nach oben), **Welt** (Spielzeit), **Fahrzeug rufen** (319 Fahrzeuge, scrollbare Liste), **Aufzeichnung** (nummerierte Markierungen zum Finden von Natives, siehe den
+speichern / zur gespeicherten Position, 5 Meter vorwärts, 3 Meter nach oben), **Zu einem Ort teleportieren** (7 feste Punkte, 32 benannte Orte), **Welt** (Spielzeit anzeigen, auf 00/06/12/18 Uhr stellen), **Fahrzeug rufen** (319 Fahrzeuge, scrollbare Liste), **Waffe geben** (95 Waffen), **Aufzeichnung** (nummerierte Markierungen 1–10 zum Finden von Natives, siehe den
 [Entwickler-Leitfaden](DEVELOPING.md#discovering-new-natives)) und **Diagnose** (Status des Kerns,
 Native-Zuordnungen neu laden).
 
