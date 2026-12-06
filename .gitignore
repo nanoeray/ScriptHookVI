@@ -1,0 +1,23 @@
+# build output
+out/
+*.obj
+*.exp
+*.lib
+*.pdb
+*.ilk
+*.dll
+*.exe
+*.asi
+*.zip
+# local backups / session traces / crash logs - never commit
+yedek/
+*.tsv
+*.log
+crashes-*.log
+# reverse-engineering scratch notes
+notes/
+scratch/
+*.scratch.md
+# editor
+.vs/
+.vscode/
