@@ -21,3 +21,4 @@ scratch/
 # editor
 .vs/
 .vscode/
+dist/

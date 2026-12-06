@@ -1,0 +1,50 @@
+name: release
+
+on:
+  push:
+    tags: [ "v*" ]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up MSVC (x64)
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Build
+        shell: cmd
+        run: build.bat test
+
+      - name: Self-test (core against a stand-in game)
+        shell: cmd
+        run: test\run_selftest.bat 20
+
+      - name: Check that the tag matches SHVI_VERSION
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}".TrimStart('v')
+          $src = Select-String -Path src/core.cpp -Pattern '#define SHVI_VERSION "([^"]+)"'
+          $ver = $src.Matches[0].Groups[1].Value
+          if ($tag -ne $ver) { throw "tag v$tag does not match SHVI_VERSION $ver in src/core.cpp" }
+
+      - name: Package
+        shell: pwsh
+        run: ./tools/package.ps1 -Version "${{ github.ref_name }}"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $notes = "docs/release-notes/${{ github.ref_name }}.md"
+          $ghArgs = @("${{ github.ref_name }}", "dist/ScriptHookVI-${{ github.ref_name }}.zip", "dist/ScriptHookVI-SDK-${{ github.ref_name }}.zip", "--title", "ScriptHookVI ${{ github.ref_name }}")
+          if (Test-Path $notes) { $ghArgs += @("--notes-file", $notes) } else { $ghArgs += "--generate-notes" }
+          if ("${{ github.ref_name }}" -match '-(alpha|beta|rc)') { $ghArgs += "--prerelease" }
+          gh release create @args

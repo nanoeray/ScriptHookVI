@@ -1,0 +1,211 @@
+# ScriptHookVI
+
+**English** · [Türkçe](docs/README.tr.md) · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md) · [Русский](docs/README.ru.md)
+
+[![build](https://github.com/nanoeray/ScriptHookVI/actions/workflows/build.yml/badge.svg)](https://github.com/nanoeray/ScriptHookVI/actions/workflows/build.yml)
+[![release](https://img.shields.io/github/v/release/nanoeray/ScriptHookVI?include_prereleases)](https://github.com/nanoeray/ScriptHookVI/releases)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+ScriptHookVI is a script hook for **GTA VI** (Xbox title build **930.048.020**) running on Windows under the
+**darner** runtime. It works like ScriptHookV did for GTA V: it finds the game's script natives at run time,
+runs your mods on the game's own script thread, and gives them a ScriptHookV-style C++ API
+(`scriptRegister`, `WAIT`, `nativeInit` / `nativePush64` / `nativeCall`, `invoke<>` ...).
+
+It comes with a first mod, **NativeTrainerVI**, an in-game trainer menu (F4) available in English, Turkish,
+German, Spanish and Russian.
+
+> 👩‍💻 **Writing a mod?** Read the **[Mod developer guide (docs/DEVELOPING.md)](docs/DEVELOPING.md)**.
+
+---
+
+## Contents
+
+- [Status and limitations](#status-and-limitations)
+- [Installation](#installation)
+- [Uninstalling](#uninstalling)
+- [Installing other mods: the `mods\<ModName>\` rule](#installing-other-mods-the-modsmodname-rule)
+- [The trainer (NativeTrainerVI)](#the-trainer-nativetrainervi)
+- [Configuration](#configuration)
+- [Troubleshooting](#troubleshooting)
+- [Building from source](#building-from-source)
+- [How it works](#how-it-works)
+- [Credits and disclaimer](#credits-and-disclaimer)
+
+## Status and limitations
+
+This is an early, community-made project. Please read this before you install it.
+
+| Area | State |
+| --- | --- |
+| Finding natives, script tick, fibers, mod loading | Working. The native table is read from the game's code at run time; nothing on disk is changed. |
+| Player: health, position, teleport | Working. |
+| Wanted level: read, clear, "never wanted" | Working. Raising the level (+1 star, 5 stars) is **experimental**. |
+| Game clock (read) | Working. Setting the time is not mapped yet. |
+| Vehicle spawn | **Experimental.** It calls the game's internal request function at fixed addresses that are only valid for title build 930.048.020 (checked before use; on any other build nothing is requested). It may not produce a vehicle. |
+| Invincibility | Not available yet (its native has not been identified). |
+| Giving weapons | **Not solved.** The trainer's *Record* page exists to help find the natives involved. |
+| Script globals (`getGlobalPtr`) | Not available; returns `nullptr`. |
+
+Important to know:
+
+- **Native names are provisional.** GTA VI's native hashes match no public database. The names used here
+  (`PLAYER_PED_ID`, `GET_PED_WANTED_LEVEL`, `GET_VEHICLE_MODEL_FROM_SPEC` ...) were given by this project
+  after tracing what the game calls; some may be wrong and may be renamed later.
+- **Tied to title build 930.048.020.** Hashes and the few fixed addresses come from that build. Another
+  build may break some or all features.
+- Single-player use only. Do not use it anywhere it could affect other players.
+
+## Installation
+
+1. Download `ScriptHookVI-<version>.zip` from the [Releases](https://github.com/nanoeray/ScriptHookVI/releases) page.
+2. Extract **everything** into the game folder — the folder that contains `darner.exe`. You should end up with:
+
+   ```
+   <game>\xinput1_4.dll                              loader (passes XInput through to Windows)
+   <game>\ScriptHookVI.dll                           the script hook
+   <game>\mods\ScriptHookVI\ScriptHookVI.ini         settings
+   <game>\mods\NativeTrainerVI\NativeTrainerVI.asi   the trainer mod
+   ```
+
+3. Start the game as usual. After a few seconds a line *"ScriptHookVI loaded · trainer menu: F4"* appears in
+   the top-left corner. The trainer works once you are in the game world.
+
+`xinput1_4.dll` is a small stand-in that `darner.exe` loads at start-up anyway; it forwards every XInput call
+to Windows' own `xinput1_4.dll` and loads `ScriptHookVI.dll`. No game file is replaced or modified.
+
+## Uninstalling
+
+Delete `<game>\xinput1_4.dll`. That alone switches everything off. To remove it completely, also delete
+`<game>\ScriptHookVI.dll` and the `<game>\mods` folder.
+
+## Installing other mods: the `mods\<ModName>\` rule
+
+Every mod lives in **its own folder** under `mods`:
+
+```
+<game>\mods\<ModName>\<ModName>.asi
+<game>\mods\<ModName>\(the mod's own settings, logs, data)
+```
+
+- Every `.asi` directly inside a mod's folder is loaded.
+- **Loose `.asi` files are refused on purpose** — in the game folder or directly in `mods\`. The log says
+  `NOT loaded: X.asi lies loose ...`. This keeps every mod's files together and makes removing a mod as
+  simple as deleting its folder.
+- To switch a mod off without deleting it, rename its folder so it starts with `_` (for example
+  `mods\_NativeTrainerVI`).
+- `mods\ScriptHookVI\` belongs to the hook itself (settings, log, trace files, `natives.ini`).
+
+## The trainer (NativeTrainerVI)
+
+| Key | Action |
+| --- | --- |
+| `F4` | open / close the menu |
+| `Num8` / `Num2` or `↑` / `↓` | move |
+| `Num5` or `Enter` | select |
+| `Num0` or `Backspace` | back |
+
+Pages: **Player** (health info, refill health, keep health full, invincibility), **Wanted level** (show,
+clear, never wanted, +1 star, 5 stars), **Teleport** (show / save / load position, 5 m forward, 3 m up),
+**World** (game time), **Vehicle** (experimental spawn), **Record** (numbered markers for finding natives,
+see the [developer guide](docs/DEVELOPING.md#discovering-new-natives)) and **Diagnostics** (core status,
+reload native mappings).
+
+An item whose natives are not known yet is shown as *not mapped* and does nothing. The menu is drawn in a
+small click-through window over the game; it is shown only while the game window has focus.
+
+## Configuration
+
+`<game>\mods\ScriptHookVI\ScriptHookVI.ini` (created with defaults if missing, read at game start):
+
+| Key (`[core]`) | Default | Meaning |
+| --- | --- | --- |
+| `language` | `auto` | Language of the trainer and of mods that use `shviLanguage()`: `auto` (Windows display language), `en`, `tr`, `de`, `es`, `ru`. Anything else falls back to English. |
+| `trace` | `1` | Write `ScriptHookVI_trace.tsv` and `ScriptHookVI_events.tsv` (which natives the game's scripts call, with arguments). |
+| `trace_returns` | `1` | Also record what each traced native returned. |
+| `trace_minutes` | `60` | How long the survey keeps running after the script tick is installed. |
+| `tick_native` | `0` | Hash (hex) of the native to hook for the script tick; `0` = choose automatically. |
+| `min_tick_ms` | `4` | Smallest gap between two script ticks, in ms. |
+| `load_asi` | `1` | `0` = load no mods at all. |
+
+`<game>\mods\ScriptHookVI\natives.ini` holds the shared name → hash table (`[natives]`, `NAME=HASH` in hex).
+It is filled in automatically with every name a mod asks for (`0` = not known yet). You can add or correct
+entries there; the trainer's *Diagnostics → Reload native mappings* re-reads it.
+
+## Troubleshooting
+
+Everything the hook does is written to **`<game>\mods\ScriptHookVI\ScriptHookVI.log`** (cleared when it
+grows past 1 MB). Start there.
+
+| Symptom | What to check |
+| --- | --- |
+| No log file at all | `xinput1_4.dll` and `ScriptHookVI.dll` must be in the same folder as `darner.exe`. |
+| `no game code after 10 minutes` | The process is not running the game (or a build this version cannot read). |
+| The menu says *"The script tick is not running yet"* | Wait until you are in the game world. The log should show `tick hook installed on native ...`. If it keeps saying `no tick for 15 s`, set `tick_native` to a native from `ScriptHookVI_trace.tsv` that is called in every round. |
+| Items show *not mapped* | Their natives are not known for this build. Check `natives.ini`. |
+| A mod is not loaded | Look for `NOT loaded` or `FAILED to load` in the log. Mods must be in `mods\<ModName>\`. |
+| A mod stopped | `crash: ...` lines and `script ... crashed` in the log: that script was stopped, the game keeps running. Send the lines to the mod's author. |
+| The menu does not show | The overlay is only shown while the game window is in front. |
+| Vehicle spawn says the game build is not recognised | Your build is not 930.048.020; the spawn is disabled on purpose. |
+
+When you report a problem, attach `ScriptHookVI.log` and say which game build you run.
+
+## Building from source
+
+Requirements: Windows 10/11 x64 and **Visual Studio 2022** or **Build Tools for Visual Studio 2022** with
+the *Desktop development with C++* workload.
+
+```bat
+git clone https://github.com/nanoeray/ScriptHookVI.git
+cd ScriptHookVI
+build.bat test
+test\run_selftest.bat
+```
+
+`build.bat` finds Visual Studio with `vswhere`, or uses the compiler of the current Developer Prompt. Output
+goes to `out\`: `ScriptHookVI.dll`, `ScriptHookVI.lib`, `xinput1_4.dll`, `NativeTrainerVI.asi`,
+`HelloVI.asi`, and with `test` also `fake_game.exe` and `scan_test.exe`.
+
+`test\run_selftest.bat` loads the core into `fake_game.exe`, a stand-in "game" with 2000 handlers built
+exactly like the title's, and checks the scan, the survey, the tick hook, the fibers and `nativeCall`
+(exit code 0 = pass). No game files are needed. To make the release zips: `tools\package.ps1 -Version vX.Y.Z`.
+
+Everything is built with the static C runtime (`/MT`) — see the
+[developer guide](docs/DEVELOPING.md#why-mt-is-required) for why.
+
+Continuous integration builds and self-tests every push and pull request; pushing a `v*` tag builds the
+release zips and publishes a GitHub release.
+
+Repository layout:
+
+```
+src/          core (ScriptHookVI.dll) and the xinput1_4.dll loader
+sdk/main.h    the mod SDK header
+trainer/      NativeTrainerVI (lang.h holds all its texts)
+examples/     HelloVI, a minimal example mod
+test/         stand-in game and offline scanner test
+tools/        packaging script
+docs/         translated READMEs, developer guide, release notes
+```
+
+## How it works
+
+1. `darner.exe` loads `xinput1_4.dll` (ours), which loads `ScriptHookVI.dll`.
+2. The core waits until the title's code (`darner-image-*.dll`) is mapped and scans it for native handlers.
+   Each handler carries its own 64-bit hash, so the hash → handler table is read straight from the code.
+3. For a while it records which natives the game's scripts call (one-shot breakpoints on handler entries) —
+   this is how natives get identified — and picks one that is called every frame.
+4. That native gets a small detour: the **script tick**. On every tick the registered mod scripts run, each
+   in its own fiber, on the game's script thread — the same model as ScriptHookV.
+5. Mods are loaded from `mods\<ModName>\` and call natives through the exported API.
+
+## Credits and disclaimer
+
+- Inspired by Alexander Blade's ScriptHookV and by
+  [ScriptHookVDotNet](https://github.com/scripthookvdotnet/scripthookvdotnet). No code from either is used.
+- Licensed under the [MIT License](LICENSE).
+
+**ScriptHookVI is an unofficial, fan-made project.** It is not affiliated with, endorsed by or connected to
+Rockstar Games, Take-Two Interactive or Microsoft. *Grand Theft Auto* and *GTA* are trademarks of their
+owners. This repository contains **no game code, game data or game assets**: the hook reads what it needs
+from the running game's memory at run time. You need your own legitimately obtained copy of the game. Use at
+your own risk; the authors take no responsibility for any damage, bans or lost saves.
