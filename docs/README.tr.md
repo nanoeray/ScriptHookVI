@@ -43,7 +43,7 @@ Bu, topluluk tarafından yapılmış, erken aşamadaki bir projedir. Lütfen kur
 | Oyuncu: can, konum, ışınlanma | Çalışıyor. |
 | Aranma seviyesi: okuma, sıfırlama, "hiç aranma" | Çalışıyor. Seviyeyi yükseltmek (+1 yıldız, 5 yıldız) **deneyseldir**. |
 | Oyun saati (okuma) | Çalışıyor. Saati ayarlama henüz eşlenmedi. |
-| Araç çıkarma (spawn) | **Deneysel.** Oyunun dahili istek fonksiyonunu, yalnızca 930.048.020 oyun sürümünde geçerli olan sabit adreslerden çağırır (kullanmadan önce kontrol edilir; başka bir sürümde hiçbir şey istenmez). Araç çıkmayabilir. |
+| Araç çıkarma (spawn) | **Bu sürümde kapalı.** Oyunun dahili istek fonksiyonunu yalnızca 930.048.020 oyun sürümünde geçerli sabit adreslerden çağıran deneysel kod; oyunda henüz doğrulanmadı. Geliştiriciler denemek için trainer'ı `/DTRAINER_VEHICLE_SPAWN=1` ile derleyebilir. |
 | Ölümsüzlük | Henüz yok (native'i tespit edilmedi). |
 | Silah verme | **Çözülmedi.** Trainer'daki *Kayıt* sayfası, ilgili native'lerin bulunmasına yardım etmek için var. |
 | Script global'leri (`getGlobalPtr`) | Yok; `nullptr` döndürür. |
@@ -110,7 +110,7 @@ Her mod, `mods` altında **kendi klasöründe** durur:
 
 Sayfalar: **Oyuncu** (can bilgisi, canı doldur, canı sürekli dolu tut, ölümsüzlük), **Aranma** (göster,
 sıfırla, hiç aranma, +1 yıldız, 5 yıldız), **Işınlanma** (konumu göster / kaydet / kayıtlı konuma dön,
-5 metre ileri, 3 metre yukarı), **Dünya** (oyun saati), **Araç** (deneysel araç çıkarma), **Kayıt** (native
+5 metre ileri, 3 metre yukarı), **Dünya** (oyun saati), **Kayıt** (native
 bulmak için numaralı işaretler, bkz. [geliştirici rehberi](DEVELOPING.md#discovering-new-natives)) ve
 **Tanılama** (çekirdek durumu, native eşlemelerini yeniden oku).
 
@@ -149,7 +149,6 @@ geçince temizlenir). İşe oradan başlayın.
 | Bir mod yüklenmiyor | Log'da `NOT loaded` ya da `FAILED to load` arayın. Modlar `mods\<ModName>\` içinde olmalı. |
 | Bir mod durdu | Log'da `crash: ...` satırları ve `script ... crashed`: o script durduruldu, oyun çalışmaya devam ediyor. Bu satırları modun yapımcısına gönderin. |
 | Menü görünmüyor | Overlay yalnızca oyun penceresi öndeyken gösterilir. |
-| Araç çıkarma, oyun sürümünün tanınmadığını söylüyor | Oyun sürümünüz 930.048.020 değil; araç çıkarma bilerek devre dışı bırakıldı. |
 
 Bir sorun bildirirken `ScriptHookVI.log` dosyasını ekleyin ve hangi oyun sürümünü çalıştırdığınızı belirtin.
 

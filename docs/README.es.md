@@ -43,7 +43,7 @@ Este es un proyecto temprano hecho por la comunidad. Léelo antes de instalarlo.
 | Jugador: salud, posición, teletransporte | Funciona. |
 | Nivel de búsqueda: leer, borrar, "nunca buscado" | Funciona. Subir el nivel (+1 estrella, 5 estrellas) es **experimental**. |
 | Reloj del juego (lectura) | Funciona. Cambiar la hora aún no está mapeado. |
-| Generar vehículos | **Experimental.** Llama a la función interna de petición del juego en direcciones fijas que solo son válidas para la build del título 930.048.020 (se comprueba antes de usarla; en cualquier otra build no se pide nada). Puede que no aparezca ningún vehículo. |
+| Generar vehículos | **Desactivado en esta versión.** Código experimental que llama a la función interna de petición del juego en direcciones fijas válidas solo para la build del título 930.048.020; aún no confirmado en el juego. Los desarrolladores pueden compilar el trainer con `/DTRAINER_VEHICLE_SPAWN=1` para probarlo. |
 | Invencibilidad | Aún no disponible (su native no se ha identificado). |
 | Dar armas | **Sin resolver.** La página *Registro* del trainer existe para ayudar a encontrar los natives implicados. |
 | Variables globales de script (`getGlobalPtr`) | No disponible; devuelve `nullptr`. |
@@ -108,7 +108,7 @@ Cada mod vive en **su propia carpeta** dentro de `mods`:
 
 Páginas: **Jugador** (mostrar salud, recargar salud, mantener la salud al máximo, invencibilidad), **Nivel de búsqueda** (mostrar,
 borrar, nunca buscado, +1 estrella, 5 estrellas), **Teletransporte** (mostrar / guardar posición, volver a la posición guardada, 5 metros adelante, 3 metros arriba),
-**Mundo** (hora del juego), **Vehículo** (generación experimental), **Registro** (marcadores numerados para encontrar natives,
+**Mundo** (hora del juego), **Registro** (marcadores numerados para encontrar natives,
 consulta la [guía para desarrolladores](DEVELOPING.md#discovering-new-natives)) y **Diagnóstico** (estado del núcleo,
 recargar asignaciones de natives).
 
@@ -147,7 +147,6 @@ supera 1 MB). Empieza por ahí.
 | Un mod no se carga | Busca `NOT loaded` o `FAILED to load` en el log. Los mods deben estar en `mods\<ModName>\`. |
 | Un mod se detuvo | Líneas `crash: ...` y `script ... crashed` en el log: ese script se detuvo y el juego sigue funcionando. Envía esas líneas al autor del mod. |
 | El menú no aparece | El overlay solo se muestra mientras la ventana del juego está en primer plano. |
-| Al generar un vehículo dice *"Versión del juego no reconocida"* | Tu build no es la 930.048.020; la generación está desactivada a propósito. |
 
 Cuando informes de un problema, adjunta `ScriptHookVI.log` e indica qué build del juego usas.
 

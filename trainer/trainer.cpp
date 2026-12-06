@@ -45,7 +45,11 @@ enum { ACT_NONE, ACT_HEALTH_INFO, ACT_HEAL, ACT_SHOW_POS, ACT_SAVE_POS, ACT_LOAD
 static const char* g_spawnSpecs[] = { "ganado_base_spec", "banshee_base_spec", "buffalo_base_spec", "cheetah2_base_spec", "infernus2_base_spec", "sanchez_base_spec", "lowline_police_spec", "granger_base_spec" };
 struct Item { int label; int action; bool* toggle; const char* needs[4]; };
 struct Page { int title; std::vector<Item> items; };
-static const int DIAG_PAGE = 6;
+// The vehicle spawn page is not confirmed in game yet and is left out of release builds.
+// Build with /DTRAINER_VEHICLE_SPAWN=1 to get it back.
+#ifndef TRAINER_VEHICLE_SPAWN
+#define TRAINER_VEHICLE_SPAWN 0
+#endif
 
 static bool t_god, t_neverWanted, t_keepHealth;
 static std::vector<Page> g_pages = {
@@ -68,6 +72,7 @@ static std::vector<Page> g_pages = {
         { S_UP, ACT_UP, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "SET_ENTITY_COORDS" } } } },
     { S_PAGE_WORLD, {
         { S_SHOW_TIME, ACT_SHOW_TIME, nullptr, { "GET_CLOCK_HOURS", "GET_CLOCK_MINUTES", "GET_CLOCK_SECONDS" } } } },
+#if TRAINER_VEHICLE_SPAWN
     { S_PAGE_VEHICLE, {
         { S_VEH_GANADO, ACT_SPAWN0, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } },
         { S_VEH_BANSHEE, ACT_SPAWN1, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } },
@@ -77,6 +82,7 @@ static std::vector<Page> g_pages = {
         { S_VEH_SANCHEZ, ACT_SPAWN5, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } },
         { S_VEH_LOWLINE, ACT_SPAWN6, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } },
         { S_VEH_GRANGER, ACT_SPAWN7, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING", "GET_VEHICLE_MODEL_FROM_SPEC" } } } },
+#endif
     { S_PAGE_RECORD, {
         { S_MARK1, ACT_MARK1, nullptr, {} },
         { S_MARK2, ACT_MARK2, nullptr, {} },
@@ -91,6 +97,7 @@ static volatile LONG g_open, g_page = -1, g_sel, g_pending;      // g_page -1 = 
 static wchar_t g_toast[160]; static DWORD g_toastUntil;
 static void Toast(const wchar_t* t, DWORD ms = 4000) { wcsncpy(g_toast, t, 159); g_toastUntil = GetTickCount() + ms; }
 
+static bool IsDiagPage() { return g_page >= 0 && g_pages[g_page].title == S_PAGE_DIAG; }
 static bool Mapped(const Item& it) { for (auto n : it.needs) if (n && !N(n)) return false; return true; }
 
 // ------------------------------------------------------------------------------------------ script side
@@ -298,7 +305,7 @@ static int Paint(HDC dc, bool measure)
     bool open = g_open != 0, toast = GetTickCount() < g_toastUntil;
     if (measure) {
         int rows = 0;
-        if (open) rows = 2 + (g_page < 0 ? (int)g_pages.size() : (int)g_pages[g_page].items.size()) + (g_page == DIAG_PAGE ? 6 : 0) + 1;
+        if (open) rows = 2 + (g_page < 0 ? (int)g_pages.size() : (int)g_pages[g_page].items.size()) + (IsDiagPage() ? 6 : 0) + 1;
         if (toast) rows += 1;
         return rows * ROW;
     }
@@ -316,7 +323,7 @@ static int Paint(HDC dc, bool measure)
                 const wchar_t* right = !Mapped(items[i]) ? T(S_NOT_MAPPED) : items[i].toggle ? (*items[i].toggle ? T(S_ON) : T(S_OFF)) : nullptr;
                 Line(dc, y, T(items[i].label), Mapped(items[i]) ? text : dim, i == g_sel, right);
             }
-            if (g_page == DIAG_PAGE) {
+            if (IsDiagPage()) {
                 ShviStatus s = { sizeof(ShviStatus) }; shviGetStatus(&s);
                 int mapped = 0; for (auto& n : g_names) if (n.hash) ++mapped;
                 swprintf(b, 200, T(S_DIAG_VERSION), shviVersion(), s.ready ? T(S_CORE_READY) : T(S_CORE_WAITING)); Line(dc, y, b, dim);

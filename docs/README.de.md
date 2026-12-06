@@ -43,7 +43,7 @@ Dies ist ein frühes Projekt aus der Community. Bitte lies diesen Abschnitt, bev
 | Spieler: Gesundheit, Position, Teleport | Funktioniert. |
 | Fahndungslevel: lesen, löschen, „nie gesucht“ | Funktioniert. Das Erhöhen des Levels (+1 Stern, 5 Sterne) ist **experimentell**. |
 | Spieluhr (lesen) | Funktioniert. Das Setzen der Uhrzeit ist noch nicht zugeordnet. |
-| Fahrzeug spawnen | **Experimentell.** Ruft die interne Anforderungsfunktion des Spiels an festen Adressen auf, die nur für Title-Build 930.048.020 gelten (wird vor der Nutzung geprüft; bei jedem anderen Build wird nichts angefordert). Es kann sein, dass dabei kein Fahrzeug erscheint. |
+| Fahrzeug spawnen | **In dieser Version deaktiviert.** Experimenteller Code, der die interne Anforderungsfunktion des Spiels an festen Adressen aufruft, die nur für Title-Build 930.048.020 gelten; im Spiel noch nicht bestätigt. Entwickler können den Trainer zum Testen mit `/DTRAINER_VEHICLE_SPAWN=1` bauen. |
 | Unverwundbarkeit | Noch nicht verfügbar (die zugehörige Native ist noch nicht identifiziert). |
 | Waffen geben | **Nicht gelöst.** Die Seite *Aufzeichnung* des Trainers soll helfen, die beteiligten Natives zu finden. |
 | Script-Globals (`getGlobalPtr`) | Nicht verfügbar; gibt `nullptr` zurück. |
@@ -110,8 +110,7 @@ Jede Mod liegt in **ihrem eigenen Ordner** unter `mods`:
 
 Seiten: **Spieler** (Gesundheit anzeigen, Gesundheit auffüllen, Gesundheit immer voll, Unverwundbarkeit),
 **Fahndungslevel** (anzeigen, löschen, nie gesucht, +1 Stern, 5 Sterne), **Teleport** (Position anzeigen /
-speichern / zur gespeicherten Position, 5 Meter vorwärts, 3 Meter nach oben), **Welt** (Spielzeit), **Fahrzeug**
-(experimentelles Spawnen), **Aufzeichnung** (nummerierte Markierungen zum Finden von Natives, siehe den
+speichern / zur gespeicherten Position, 5 Meter vorwärts, 3 Meter nach oben), **Welt** (Spielzeit), **Aufzeichnung** (nummerierte Markierungen zum Finden von Natives, siehe den
 [Entwickler-Leitfaden](DEVELOPING.md#discovering-new-natives)) und **Diagnose** (Status des Kerns,
 Native-Zuordnungen neu laden).
 
@@ -152,7 +151,6 @@ sie größer als 1 MB wird). Fang dort an.
 | Eine Mod wird nicht geladen | Suche im Log nach `NOT loaded` oder `FAILED to load`. Mods müssen in `mods\<ModName>\` liegen. |
 | Eine Mod wurde gestoppt | Zeilen mit `crash: ...` und `script ... crashed` im Log: Dieses Script wurde gestoppt, das Spiel läuft weiter. Schick die Zeilen an den Autor der Mod. |
 | Das Menü erscheint nicht | Das Overlay wird nur angezeigt, solange das Spielfenster im Vordergrund ist. |
-| Fahrzeug-Spawn meldet, dass der Spiel-Build unbekannt ist | Dein Build ist nicht 930.048.020; das Spawnen ist absichtlich deaktiviert. |
 
 Wenn du ein Problem meldest, häng `ScriptHookVI.log` an und gib an, welchen Spiel-Build du nutzt.
 

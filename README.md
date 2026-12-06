@@ -41,7 +41,7 @@ This is an early, community-made project. Please read this before you install it
 | Player: health, position, teleport | Working. |
 | Wanted level: read, clear, "never wanted" | Working. Raising the level (+1 star, 5 stars) is **experimental**. |
 | Game clock (read) | Working. Setting the time is not mapped yet. |
-| Vehicle spawn | **Experimental.** It calls the game's internal request function at fixed addresses that are only valid for title build 930.048.020 (checked before use; on any other build nothing is requested). It may not produce a vehicle. |
+| Vehicle spawn | **Disabled in this release.** Experimental code that calls the game's internal request function at fixed addresses valid only for title build 930.048.020; not confirmed in game yet. Developers can build the trainer with `/DTRAINER_VEHICLE_SPAWN=1` to try it. |
 | Invincibility | Not available yet (its native has not been identified). |
 | Giving weapons | **Not solved.** The trainer's *Record* page exists to help find the natives involved. |
 | Script globals (`getGlobalPtr`) | Not available; returns `nullptr`. |
@@ -106,7 +106,7 @@ Every mod lives in **its own folder** under `mods`:
 
 Pages: **Player** (health info, refill health, keep health full, invincibility), **Wanted level** (show,
 clear, never wanted, +1 star, 5 stars), **Teleport** (show / save / load position, 5 m forward, 3 m up),
-**World** (game time), **Vehicle** (experimental spawn), **Record** (numbered markers for finding natives,
+**World** (game time), **Record** (numbered markers for finding natives,
 see the [developer guide](docs/DEVELOPING.md#discovering-new-natives)) and **Diagnostics** (core status,
 reload native mappings).
 
@@ -145,7 +145,6 @@ grows past 1 MB). Start there.
 | A mod is not loaded | Look for `NOT loaded` or `FAILED to load` in the log. Mods must be in `mods\<ModName>\`. |
 | A mod stopped | `crash: ...` lines and `script ... crashed` in the log: that script was stopped, the game keeps running. Send the lines to the mod's author. |
 | The menu does not show | The overlay is only shown while the game window is in front. |
-| Vehicle spawn says the game build is not recognised | Your build is not 930.048.020; the spawn is disabled on purpose. |
 
 When you report a problem, attach `ScriptHookVI.log` and say which game build you run.
 
