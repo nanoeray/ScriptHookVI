@@ -21,7 +21,7 @@
 #include <unordered_map>
 #include "scan.h"
 
-#define SHVI_VERSION "0.8.0"
+#define SHVI_VERSION "0.8.1"
 #define EXPORT extern "C" __declspec(dllexport)
 
 typedef uint64_t u64; typedef uint8_t u8;
@@ -167,7 +167,8 @@ static bool AdoptRange(u8* lo, u8* hi, void* base)
     return true;
 }
 
-// darner maps the title as a module named darner-image-<id>.dll; the title's is the one with ~95 MB of code.
+// The host maps the title as a module named <host>-image-<id>.dll (darner-image-..., larp-image-...); the
+// title's is the one with ~95 MB of code.
 // Cheap: only the module list is read, no memory is scanned until the right module is there.
 static bool FindGameModule()
 {
@@ -177,7 +178,7 @@ static bool FindGameModule()
     for (DWORD i = 0; i < n; ++i) {
         wchar_t name[MAX_PATH];
         if (!K32GetModuleBaseNameW(GetCurrentProcess(), mods[i], name, MAX_PATH)) continue;
-        if (_wcsnicmp(name, L"darner-image-", 13)) continue;
+        if (_wcsnicmp(name, L"darner-image-", 13) && _wcsnicmp(name, L"larp-image-", 11)) continue;
         u8* base = (u8*)mods[i];
         __try {
             IMAGE_NT_HEADERS64* nt = (IMAGE_NT_HEADERS64*)(base + ((IMAGE_DOS_HEADER*)base)->e_lfanew);

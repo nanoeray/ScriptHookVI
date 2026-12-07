@@ -18,6 +18,10 @@ if not exist out mkdir out
 set CF=/nologo /O2 /MT /EHa /W3 /std:c++17 /utf-8 /D_CRT_SECURE_NO_WARNINGS /Foout\ /Fdout\
 cl %CF% /LD src\core.cpp /Feout\ScriptHookVI.dll /link /nologo /IMPLIB:out\ScriptHookVI.lib user32.lib || exit /b 1
 cl %CF% /LD src\proxy.cpp /Feout\xinput1_4.dll /link /nologo /DEF:src\proxy.def || exit /b 1
+rem winmm.dll stand-in for hosts that load mods through a winmm.dll beside their exe (larp).
+if not exist out\winmm mkdir out\winmm
+ml64 /nologo /c /Foout\winmm\proxy_winmm_asm.obj src\proxy_winmm.asm >nul || exit /b 1
+cl %CF% /LD src\proxy_winmm.cpp out\winmm\proxy_winmm_asm.obj /Feout\winmm\winmm.dll /link /nologo /DEF:src\proxy_winmm.def /IMPLIB:out\winmm\winmm_proxy.lib shell32.lib || exit /b 1
 cl %CF% /LD /Isdk trainer\trainer.cpp /Feout\NativeTrainerVI.asi /link /nologo out\ScriptHookVI.lib user32.lib gdi32.lib || exit /b 1
 cl %CF% /LD /Isdk examples\HelloVI\HelloVI.cpp /Feout\HelloVI.asi /link /nologo out\ScriptHookVI.lib || exit /b 1
 if not "%~1"=="test" goto :done
