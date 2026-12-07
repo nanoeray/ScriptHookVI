@@ -7,7 +7,7 @@
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 ScriptHookVI is a script hook for **GTA VI** (Xbox title build **930.048.020**) running on Windows under the
-**darner** runtime. It works like ScriptHookV did for GTA V: it finds the game's script natives at run time,
+**darner** or **larp** runtime (both tested and supported). It works like ScriptHookV did for GTA V: it finds the game's script natives at run time,
 runs your mods on the game's own script thread, and gives them a ScriptHookV-style C++ API
 (`scriptRegister`, `WAIT`, `nativeInit` / `nativePush64` / `nativeCall`, `invoke<>` ...).
 
@@ -55,27 +55,44 @@ Important to know:
   build may break some or all features.
 - Single-player use only. Do not use it anywhere it could affect other players.
 
+## Supported runtimes
+
+| Runtime | Status | Loader |
+| --- | --- | --- |
+| **darner** | ✅ tested, working | `xinput1_4.dll` in the game folder |
+| **[larp](https://github.com/larpcity/larp)** (tested with v1.2.3) | ✅ tested, working | `winmm.dll` next to `larp.exe` |
+
+The script hook itself (`ScriptHookVI.dll`), the mods and the settings are the same for both; only the small
+loader differs. You can have both loaders installed at the same time.
+
 ## Installation
 
 1. Download `ScriptHookVI-<version>.zip` from the [Releases](https://github.com/nanoeray/ScriptHookVI/releases) page.
-2. Extract **everything** into the game folder — the folder that contains `darner.exe`. You should end up with:
+2. Extract **everything** into the game folder — the folder that contains the game's `.exe` (with darner,
+   `darner.exe` is in it too). You should end up with:
 
    ```
-   <game>\xinput1_4.dll                              loader (passes XInput through to Windows)
+   <game>\xinput1_4.dll                              loader for darner (passes XInput through to Windows)
    <game>\ScriptHookVI.dll                           the script hook
    <game>\mods\ScriptHookVI\ScriptHookVI.ini         settings
    <game>\mods\NativeTrainerVI\NativeTrainerVI.asi   the trainer mod
+   <game>\larp\winmm.dll                             loader for larp (see step 3)
    ```
 
-3. Start the game as usual. After a few seconds a line *"ScriptHookVI loaded · trainer menu: F4"* appears in
+3. **larp only:** move `<game>\larp\winmm.dll` next to `larp.exe` (larp's `bin` folder). With darner, skip
+   this step.
+4. Start the game as usual. After a few seconds a line *"ScriptHookVI loaded · trainer menu: F4"* appears in
    the top-left corner. The trainer works once you are in the game world.
 
 `xinput1_4.dll` is a small stand-in that `darner.exe` loads at start-up anyway; it forwards every XInput call
-to Windows' own `xinput1_4.dll` and loads `ScriptHookVI.dll`. No game file is replaced or modified.
+to Windows' own `xinput1_4.dll` and loads `ScriptHookVI.dll`. `winmm.dll` does the same job for larp, which
+loads a `winmm.dll` placed next to `larp.exe` as a mod: it forwards every call to Windows' own `winmm.dll`
+and loads `ScriptHookVI.dll` from the game folder. No game file is replaced or modified.
 
 ## Uninstalling
 
-Delete `<game>\xinput1_4.dll`. That alone switches everything off. To remove it completely, also delete
+Delete `<game>\xinput1_4.dll` (darner) or the `winmm.dll` next to `larp.exe` (larp). That alone switches
+everything off. To remove it completely, also delete
 `<game>\ScriptHookVI.dll` and the `<game>\mods` folder.
 
 ## Installing other mods: the `mods\<ModName>\` rule
@@ -139,7 +156,8 @@ grows past 1 MB). Start there.
 
 | Symptom | What to check |
 | --- | --- |
-| No log file at all | `xinput1_4.dll` and `ScriptHookVI.dll` must be in the same folder as `darner.exe`. |
+| No log file at all (darner) | `xinput1_4.dll` and `ScriptHookVI.dll` must be in the same folder as `darner.exe`. |
+| No log file at all (larp) | `winmm.dll` must be next to `larp.exe` and `ScriptHookVI.dll` in the game folder. larp's `logs\play.log` starts with a line `mods  winmm.dll: ...` when it has picked the loader up. |
 | `no game code after 10 minutes` | The process is not running the game (or a build this version cannot read). |
 | The menu says *"The script tick is not running yet"* | Wait until you are in the game world. The log should show `tick hook installed on native ...`. If it keeps saying `no tick for 15 s`, set `tick_native` to a native from `ScriptHookVI_trace.tsv` that is called in every round. |
 | Items show *not mapped* | Their natives are not known for this build. Check `natives.ini`. |
@@ -162,7 +180,7 @@ test\run_selftest.bat
 ```
 
 `build.bat` finds Visual Studio with `vswhere`, or uses the compiler of the current Developer Prompt. Output
-goes to `out\`: `ScriptHookVI.dll`, `ScriptHookVI.lib`, `xinput1_4.dll`, `NativeTrainerVI.asi`,
+goes to `out\`: `ScriptHookVI.dll`, `ScriptHookVI.lib`, `xinput1_4.dll`, `winmm\winmm.dll`, `NativeTrainerVI.asi`,
 `HelloVI.asi`, and with `test` also `fake_game.exe` and `scan_test.exe`.
 
 `test\run_selftest.bat` loads the core into `fake_game.exe`, a stand-in "game" with 2000 handlers built
@@ -178,7 +196,7 @@ release zips and publishes a GitHub release.
 Repository layout:
 
 ```
-src/          core (ScriptHookVI.dll) and the xinput1_4.dll loader
+src/          core (ScriptHookVI.dll) and the two loaders (xinput1_4.dll for darner, winmm.dll for larp)
 sdk/main.h    the mod SDK header
 trainer/      NativeTrainerVI (lang.h holds all its texts)
 examples/     HelloVI, a minimal example mod
@@ -189,8 +207,9 @@ docs/         translated READMEs, developer guide, release notes
 
 ## How it works
 
-1. `darner.exe` loads `xinput1_4.dll` (ours), which loads `ScriptHookVI.dll`.
-2. The core waits until the title's code (`darner-image-*.dll`) is mapped and scans it for native handlers.
+1. `darner.exe` loads `xinput1_4.dll` (ours), or `larp.exe` loads `winmm.dll` (ours); either one loads
+   `ScriptHookVI.dll`.
+2. The core waits until the title's code (`darner-image-*.dll` or `larp-image-*.dll`) is mapped and scans it for native handlers.
    Each handler carries its own 64-bit hash, so the hash → handler table is read straight from the code.
 3. For a while it records which natives the game's scripts call (one-shot breakpoints on handler entries) —
    this is how natives get identified — and picks one that is called every frame.

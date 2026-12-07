@@ -1,7 +1,7 @@
 @echo off
 rem ScriptHookVI build: static CRT (/MT) on purpose - the game folder holds the Xbox title's own
 rem msvcp140/vcruntime140, which must never be picked up by our DLLs.
-rem   build.bat         build ScriptHookVI.dll, xinput1_4.dll, NativeTrainerVI.asi and the example mod
+rem   build.bat         build ScriptHookVI.dll, xinput1_4.dll, winmm\winmm.dll, NativeTrainerVI.asi and the example mod
 rem   build.bat test    also build the self-test programs (fake_game.exe, scan_test.exe)
 setlocal
 cd /d "%~dp0"

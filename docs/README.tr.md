@@ -8,7 +8,7 @@
 
 > Bu çeviri İngilizce README'den yapılmıştır; çelişki olursa İngilizce sürüm geçerlidir.
 
-ScriptHookVI, Windows'ta **darner** çalışma ortamı altında çalışan **GTA VI** (Xbox oyun sürümü **930.048.020**)
+ScriptHookVI, Windows'ta **darner** veya **larp** çalışma ortamı (ikisi de test edildi ve destekleniyor) altında çalışan **GTA VI** (Xbox oyun sürümü **930.048.020**)
 için bir script hook'tur. GTA V'teki ScriptHookV gibi çalışır: oyunun script native'lerini çalışma anında bulur,
 modlarınızı oyunun kendi script iş parçacığında çalıştırır ve onlara ScriptHookV tarzı bir C++ API sunar
 (`scriptRegister`, `WAIT`, `nativeInit` / `nativePush64` / `nativeCall`, `invoke<>` ...).
@@ -58,28 +58,45 @@ Bilinmesi gerekenler:
   sürüm özelliklerin bir kısmını ya da tamamını bozabilir.
 - Yalnızca tek oyunculu kullanım içindir. Başka oyuncuları etkileyebileceği hiçbir yerde kullanmayın.
 
+## Desteklenen çalışma ortamları
+
+| Çalışma ortamı | Durum | Yükleyici |
+| --- | --- | --- |
+| **darner** | ✅ test edildi, çalışıyor | oyun klasöründe `xinput1_4.dll` |
+| **[larp](https://github.com/larpcity/larp)** (v1.2.3 ile test edildi) | ✅ test edildi, çalışıyor | `larp.exe`'nin yanında `winmm.dll` |
+
+Script hook'un kendisi (`ScriptHookVI.dll`), modlar ve ayarlar ikisinde de aynıdır; yalnızca küçük yükleyici
+farklıdır. İki yükleyici aynı anda kurulu olabilir.
+
 ## Kurulum
 
 1. [Releases](https://github.com/nanoeray/ScriptHookVI/releases) sayfasından `ScriptHookVI-<version>.zip` dosyasını indirin.
-2. **Her şeyi** oyun klasörüne, yani `darner.exe`'nin bulunduğu klasöre çıkarın. Sonuçta şunlar olmalı:
+2. **Her şeyi** oyun klasörüne, yani oyunun `.exe` dosyasının bulunduğu klasöre çıkarın (darner'da
+   `darner.exe` de buradadır). Sonuçta şunlar olmalı:
 
    ```
-   <game>\xinput1_4.dll                              loader (passes XInput through to Windows)
+   <game>\xinput1_4.dll                              loader for darner (passes XInput through to Windows)
    <game>\ScriptHookVI.dll                           the script hook
    <game>\mods\ScriptHookVI\ScriptHookVI.ini         settings
    <game>\mods\NativeTrainerVI\NativeTrainerVI.asi   the trainer mod
+   <game>\larp\winmm.dll                             loader for larp (see step 3)
    ```
 
-3. Oyunu her zamanki gibi başlatın. Birkaç saniye sonra sol üst köşede *"ScriptHookVI yüklendi · trainer
+3. **Yalnızca larp:** `<game>\larp\winmm.dll` dosyasını `larp.exe`'nin yanına (larp'ın `bin` klasörüne)
+   taşıyın. darner kullanıyorsanız bu adımı atlayın.
+4. Oyunu her zamanki gibi başlatın. Birkaç saniye sonra sol üst köşede *"ScriptHookVI yüklendi · trainer
    menüsü: F4"* satırı görünür. Trainer, oyun dünyasına girdiğinizde çalışır.
 
 `xinput1_4.dll`, `darner.exe`'nin açılışta zaten yüklediği küçük bir vekil dosyadır; her XInput çağrısını
-Windows'un kendi `xinput1_4.dll`'ine iletir ve `ScriptHookVI.dll`'i yükler. Hiçbir oyun dosyası değiştirilmez
+Windows'un kendi `xinput1_4.dll`'ine iletir ve `ScriptHookVI.dll`'i yükler. `winmm.dll` aynı işi larp için
+yapar: larp, `larp.exe`'nin yanına konan `winmm.dll`'i mod olarak yükler; bu dosya her çağrıyı Windows'un
+kendi `winmm.dll`'ine iletir ve `ScriptHookVI.dll`'i oyun klasöründen yükler. Hiçbir oyun dosyası değiştirilmez
 ya da üzerine yazılmaz.
 
 ## Kaldırma
 
-`<game>\xinput1_4.dll` dosyasını silin. Tek başına bu, her şeyi devre dışı bırakır. Tamamen kaldırmak için
+`<game>\xinput1_4.dll` dosyasını (darner) ya da `larp.exe`'nin yanındaki `winmm.dll` dosyasını (larp) silin.
+Tek başına bu, her şeyi devre dışı bırakır. Tamamen kaldırmak için
 `<game>\ScriptHookVI.dll` dosyasını ve `<game>\mods` klasörünü de silin.
 
 ## Başka modları kurmak: `mods\<ModName>\` kuralı
@@ -142,7 +159,8 @@ geçince temizlenir). İşe oradan başlayın.
 
 | Belirti | Neye bakmalı |
 | --- | --- |
-| Hiç log dosyası yok | `xinput1_4.dll` ve `ScriptHookVI.dll`, `darner.exe` ile aynı klasörde olmalı. |
+| Hiç log dosyası yok (darner) | `xinput1_4.dll` ve `ScriptHookVI.dll`, `darner.exe` ile aynı klasörde olmalı. |
+| Hiç log dosyası yok (larp) | `winmm.dll`, `larp.exe`'nin yanında; `ScriptHookVI.dll` oyun klasöründe olmalı. larp yükleyiciyi gördüyse `logs\play.log` dosyası `mods  winmm.dll: ...` satırıyla başlar. |
 | `no game code after 10 minutes` | İşlem oyunu çalıştırmıyor (ya da bu sürümün okuyamadığı bir oyun sürümünü çalıştırıyor). |
 | Menüde *"Script tick henüz çalışmıyor"* yazıyor | Oyun dünyasına girene kadar bekleyin. Log'da `tick hook installed on native ...` görünmeli. Sürekli `no tick for 15 s` yazıyorsa, `tick_native` değerini `ScriptHookVI_trace.tsv` içinden her turda çağrılan bir native olarak ayarlayın. |
 | Öğelerde *eşlenmedi* yazıyor | Native'leri bu oyun sürümü için bilinmiyor. `natives.ini`'ye bakın. |
@@ -166,7 +184,7 @@ test\run_selftest.bat
 
 `build.bat`, Visual Studio'yu `vswhere` ile bulur ya da o an açık olan Developer Prompt'un derleyicisini
 kullanır. Çıktı `out\` klasörüne gider: `ScriptHookVI.dll`, `ScriptHookVI.lib`, `xinput1_4.dll`,
-`NativeTrainerVI.asi`, `HelloVI.asi`, `test` ile ayrıca `fake_game.exe` ve `scan_test.exe`.
+`winmm\winmm.dll`, `NativeTrainerVI.asi`, `HelloVI.asi`, `test` ile ayrıca `fake_game.exe` ve `scan_test.exe`.
 
 `test\run_selftest.bat`, çekirdeği `fake_game.exe`'ye yükler — bu, tıpkı oyundakiler gibi oluşturulmuş 2000
 handler içeren vekil bir "oyun"dur — ve taramayı, survey'i, tick hook'unu, fiber'ları ve `nativeCall`'ı test
@@ -182,7 +200,7 @@ edildiğinde sürüm zip'leri derlenir ve bir GitHub release yayımlanır.
 Depo yapısı:
 
 ```
-src/          core (ScriptHookVI.dll) and the xinput1_4.dll loader
+src/          core (ScriptHookVI.dll) and the two loaders (xinput1_4.dll for darner, winmm.dll for larp)
 sdk/main.h    the mod SDK header
 trainer/      NativeTrainerVI (lang.h holds all its texts)
 examples/     HelloVI, a minimal example mod
@@ -193,8 +211,9 @@ docs/         translated READMEs, developer guide, release notes
 
 ## Nasıl çalışır
 
-1. `darner.exe`, (bizim) `xinput1_4.dll`'imizi yükler, o da `ScriptHookVI.dll`'i yükler.
-2. Çekirdek, oyunun kodu (`darner-image-*.dll`) belleğe eşlenene kadar bekler ve native handler'larını bulmak
+1. `darner.exe` (bizim) `xinput1_4.dll`'imizi, `larp.exe` ise (bizim) `winmm.dll`'imizi yükler; ikisi de
+   `ScriptHookVI.dll`'i yükler.
+2. Çekirdek, oyunun kodu (`darner-image-*.dll` ya da `larp-image-*.dll`) belleğe eşlenene kadar bekler ve native handler'larını bulmak
    için onu tarar. Her handler kendi 64 bit hash'ini taşır, bu yüzden hash → handler tablosu doğrudan koddan
    okunur.
 3. Bir süre boyunca oyunun script'lerinin hangi native'leri çağırdığını kaydeder (handler girişlerine tek

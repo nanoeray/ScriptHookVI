@@ -65,7 +65,7 @@ cl /nologo /O2 /MT /EHa /std:c++17 /utf-8 /LD /I path\to\sdk MyMod.cpp /FeMyMod.
 
 The game folder contains the Xbox title's **own** `msvcp140.dll` / `vcruntime140.dll`. They are not the PC
 versions. A DLL built with the default `/MD` imports those names, and Windows will happily load the copies
-next to `darner.exe` — with unpredictable results (crashes at load or later).
+next to the game's exe — with unpredictable results (crashes at load or later).
 
 Building with the static runtime (`/MT`) puts the C/C++ runtime inside your `.asi`, so it imports nothing
 but Windows system DLLs and `ScriptHookVI.dll`. ScriptHookVI itself, the loader and the trainer are all
@@ -499,7 +499,7 @@ GetModuleFileNameW(inst, dir, MAX_PATH);            // in DllMain
   The number after `script` is your `ScriptMain`'s address.
 - `nativeCall: unknown native X` — the hash is wrong for this build, or you called before the core was ready.
 - **Status** — `shviGetStatus`: `ticks == 0` means scripts are not running yet.
-- **Attaching a debugger** — you can attach Visual Studio to `darner.exe` (*Debug → Attach to Process*,
+- **Attaching a debugger** — you can attach Visual Studio to `darner.exe` or `larp.exe` (*Debug → Attach to Process*,
   native code) and set breakpoints in your mod if you build it with `/Zi` and keep the `.pdb` next to the
   `.asi`. Expect first-chance breakpoint exceptions while the survey is running (that is how tracing works);
   let the debugger pass them on, or set `trace=0` while debugging.
