@@ -51,7 +51,7 @@ enum { ACT_NONE, ACT_HEALTH_INFO, ACT_HEAL, ACT_SHOW_POS, ACT_SAVE_POS, ACT_LOAD
 struct Item { int label; int action; bool* toggle; const char* needs[4]; int arg; const wchar_t* text; float* num; float lo, hi, step; };
 struct Page { int title; std::vector<Item> items; };
 
-static bool t_god, t_neverWanted, t_keepHealth, t_fly, t_tpGun, t_vehGun, t_sitInSpawned = true, t_stamina, t_ammo, t_armor;
+static bool t_god, t_neverWanted, t_keepHealth, t_fly, t_tpGun, t_vehGun, t_sitInSpawned = true, t_stamina, t_ammo, t_armor, t_focus;
 static float g_flySpeed = 25.0f;                           // metres per second
 static std::vector<Page> g_pages = {
     { S_PAGE_PLAYER, {
@@ -60,6 +60,7 @@ static std::vector<Page> g_pages = {
         { S_KEEP_HEALTH, ACT_NONE, &t_keepHealth, { "PLAYER_PED_ID", "GET_ENTITY_HEALTH", "SET_ENTITY_HEALTH" } },
         { S_GOD, ACT_NONE, &t_god, { "PLAYER_PED_ID", "GET_ENTITY_HEALTH", "SET_ENTITY_HEALTH" } },
         { S_INF_STAMINA, ACT_NONE, &t_stamina, { "PLAYER_PED_ID" } },
+        { S_INF_FOCUS, ACT_NONE, &t_focus, { "PLAYER_PED_ID" } },
         { S_INF_ARMOR, ACT_NONE, &t_armor, { "PLAYER_PED_ID" } },
         { S_INF_AMMO, ACT_NONE, &t_ammo, { "PLAYER_PED_ID" } } } },
     { S_PAGE_MOVE, {
@@ -900,6 +901,9 @@ static void CheatsTick(Entity ped)
         godWas = false;
         if (canGod) { invokeVoid(kCanBeDamaged, ped, true); invokeVoid(kSetProofs, ped, 0, false); }
     }
+    // Focus is the ped's special ability in slot 0; this is the refill the game itself makes at every load:
+    // (ped, slot, fraction of a full meter to add, 0, false). It adds up to what is missing.
+    if (t_focus && shviNativeExists(0x8C63A2329E25363Cull)) invokeVoid(0x8C63A2329E25363Cull, ped, 0, 1.0f, 0, false);
     if (t_stamina) {
         if (shviNativeExists(kRestoreStamina)) invokeVoid(kRestoreStamina, ped, 1.0f);
         if (shviNativeExists(kSetOxygen)) invokeVoid(kSetOxygen, 0, 100.0f);
@@ -938,7 +942,7 @@ static void ScriptMain()
             Entity ped = Player();
             if (ped.valid()) { FlyTick(ped, dt); GunTick(ped); ArrivalsTick(ped); if (g_pedMade.state || g_swapped) ModelTick(ped); }
         }
-        bool cheats = t_god || t_stamina || t_armor || t_ammo;
+        bool cheats = t_god || t_stamina || t_armor || t_ammo || t_focus;
         if ((cheats || cheatsWere) && GetTickCount() - lastCheats > 250 && N("PLAYER_PED_ID") && N("GET_ENTITY_HEALTH") && N("SET_ENTITY_HEALTH")) {
             lastCheats = GetTickCount(); cheatsWere = cheats;
             Entity ped = Player();

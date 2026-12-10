@@ -40,7 +40,7 @@ enum Str {
     S_PAGE_MOVE, S_FLY, S_FLY_SPEED, S_TP_GUN, S_VEH_GUN, S_SIT_SPAWNED, S_T_FLY_ON, S_T_FLY_OFF, S_T_NO_AIM,
     // player model
     S_PAGE_MODEL, S_PAGE_MODEL_PEOPLE, S_PAGE_MODEL_ANIMALS, S_MODEL_LOADING, S_MODEL_BACK, S_T_MODEL_ON, S_T_MODEL_NO, S_T_MODEL_FAIL, S_T_MODEL_BACK, S_T_MODEL_OWN,
-    S_INF_STAMINA, S_INF_ARMOR, S_INF_AMMO,
+    S_INF_STAMINA, S_INF_ARMOR, S_INF_AMMO, S_INF_FOCUS,
     S_COUNT
 };
 
@@ -206,6 +206,7 @@ static constexpr StrRow g_strings[] = {
     { S_INF_STAMINA,   { L"Infinite stamina and breath", L"Sınırsız dayanıklılık ve nefes", L"Unendliche Ausdauer und Atem", L"Resistencia y aire infinitos", L"Бесконечная выносливость и дыхание" } },
     { S_INF_ARMOR,     { L"Infinite armour (while armour is worn)", L"Sınırsız zırh (zırh giyiliyken)", L"Unendliche Panzerung (mit getragener Weste)", L"Blindaje infinito (con chaleco puesto)", L"Бесконечная броня (пока надет бронежилет)" } },
     { S_INF_AMMO,      { L"Infinite ammo (carried ammo stays full)", L"Sınırsız mermi (taşınan mermi dolu kalır)", L"Unendliche Munition (Vorrat bleibt voll)", L"Munición infinita (la reserva sigue llena)", L"Бесконечные патроны (запас остаётся полным)" } },
+    { S_INF_FOCUS,     { L"Infinite focus", L"Sınırsız focus", L"Unendlicher Fokus", L"Concentración infinita", L"Бесконечный фокус" } },
 };
 
 // Every enum value has exactly one row, in enum order.
