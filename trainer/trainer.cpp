@@ -19,6 +19,7 @@
 #include "vehicles.h"
 #include "locations.h"
 #include "weapons.h"
+#include "peds.h"
 
 static HMODULE g_mod;
 static wchar_t g_dir[MAX_PATH];
@@ -33,7 +34,7 @@ static NamedNative g_names[] = {
     { "GET_CLOCK_DAY_OF_MONTH", 0 }, { "GET_CLOCK_MONTH", 0 }, { "GET_CLOCK_YEAR", 0 },
     { "GET_VEHICLE_MODEL_FROM_SPEC", 0 }, { "GET_PED_WANTED_LEVEL", 0 }, { "SET_PED_WANTED_LEVEL", 0 }, { "CLEAR_PED_WANTED_LEVEL", 0 },
     // not identified yet:
-    { "SET_ENTITY_INVINCIBLE", 0 }, { "SET_CLOCK_TIME", 0 },
+    { "SET_CLOCK_TIME", 0 },
 };
 static UINT64 N(const char* name) { for (auto& n : g_names) if (!strcmp(n.name, name)) return n.hash; return 0; }
 
@@ -45,18 +46,26 @@ static int LoadNatives()
 }
 
 // ------------------------------------------------------------------------------------------ menu model
-enum { ACT_NONE, ACT_HEALTH_INFO, ACT_HEAL, ACT_SHOW_POS, ACT_SAVE_POS, ACT_LOAD_POS, ACT_FORWARD, ACT_UP, ACT_SHOW_TIME, ACT_RELOAD_NATIVES, ACT_WANTED_INFO, ACT_WANTED_CLEAR, ACT_WANTED_UP, ACT_WANTED_5, ACT_MARK1, ACT_MARK2, ACT_MARK3, ACT_MARK4, ACT_MARK5, ACT_MARK6, ACT_MARK7, ACT_MARK8, ACT_MARK9, ACT_MARK10, ACT_SPAWN, ACT_TP_POINT, ACT_TP_PLACE, ACT_SET_TIME, ACT_GIVE_WEAPON };
-// label: a string id from lang.h, or (vehicle list) text built at run time; arg: extra value for the action
-struct Item { int label; int action; bool* toggle; const char* needs[4]; int arg; const wchar_t* text; };
+enum { ACT_NONE, ACT_HEALTH_INFO, ACT_HEAL, ACT_SHOW_POS, ACT_SAVE_POS, ACT_LOAD_POS, ACT_FORWARD, ACT_UP, ACT_SHOW_TIME, ACT_RELOAD_NATIVES, ACT_WANTED_INFO, ACT_WANTED_CLEAR, ACT_WANTED_UP, ACT_WANTED_5, ACT_MARK1, ACT_MARK2, ACT_MARK3, ACT_MARK4, ACT_MARK5, ACT_MARK6, ACT_MARK7, ACT_MARK8, ACT_MARK9, ACT_MARK10, ACT_SPAWN, ACT_TP_POINT, ACT_TP_PLACE, ACT_SET_TIME, ACT_GIVE_WEAPON, ACT_PED };
+// label: a string id from lang.h, or (vehicle list) text built at run time; arg: extra value for the action;
+// num: a number the user changes with left / right (lo..hi in steps of step)
+struct Item { int label; int action; bool* toggle; const char* needs[4]; int arg; const wchar_t* text; float* num; float lo, hi, step; };
 struct Page { int title; std::vector<Item> items; };
 
-static bool t_god, t_neverWanted, t_keepHealth;
+static bool t_god, t_neverWanted, t_keepHealth, t_fly, t_tpGun, t_vehGun, t_sitInSpawned = true, t_stamina, t_ammo, t_armor;
+static float g_flySpeed = 25.0f;                           // metres per second
 static std::vector<Page> g_pages = {
     { S_PAGE_PLAYER, {
         { S_HEALTH_INFO, ACT_HEALTH_INFO, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_HEALTH" } },
         { S_HEAL, ACT_HEAL, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_HEALTH", "SET_ENTITY_HEALTH" } },
         { S_KEEP_HEALTH, ACT_NONE, &t_keepHealth, { "PLAYER_PED_ID", "GET_ENTITY_HEALTH", "SET_ENTITY_HEALTH" } },
-        { S_GOD, ACT_NONE, &t_god, { "PLAYER_PED_ID", "SET_ENTITY_INVINCIBLE" } } } },
+        { S_GOD, ACT_NONE, &t_god, { "PLAYER_PED_ID", "GET_ENTITY_HEALTH", "SET_ENTITY_HEALTH" } },
+        { S_INF_STAMINA, ACT_NONE, &t_stamina, { "PLAYER_PED_ID" } },
+        { S_INF_ARMOR, ACT_NONE, &t_armor, { "PLAYER_PED_ID" } },
+        { S_INF_AMMO, ACT_NONE, &t_ammo, { "PLAYER_PED_ID" } } } },
+    { S_PAGE_MOVE, {
+        { S_FLY, ACT_NONE, &t_fly, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "SET_ENTITY_COORDS" } },
+        { S_FLY_SPEED, ACT_NONE, nullptr, {}, 0, nullptr, &g_flySpeed, 5.0f, 300.0f, 5.0f } } },
     { S_PAGE_WANTED, {
         { S_WANTED_INFO, ACT_WANTED_INFO, nullptr, { "PLAYER_PED_ID", "GET_PED_WANTED_LEVEL" } },
         { S_WANTED_CLEAR, ACT_WANTED_CLEAR, nullptr, { "PLAYER_PED_ID", "SET_PED_WANTED_LEVEL" } },
@@ -77,6 +86,7 @@ static std::vector<Page> g_pages = {
         { S_TIME_12, ACT_SET_TIME, nullptr, { "GET_CLOCK_HOURS", "GET_CLOCK_MINUTES" }, 12 },
         { S_TIME_18, ACT_SET_TIME, nullptr, { "GET_CLOCK_HOURS", "GET_CLOCK_MINUTES" }, 18 } } },
     { S_PAGE_WEAPONS, {} },                                    // filled by BuildWeaponsPage
+    { S_PAGE_MODEL, {} },                                      // filled by BuildModelPage
     { S_PAGE_VEHICLE, {} },                                    // filled by BuildVehiclePage
     { S_PAGE_RECORD, {
         { S_MARK1, ACT_MARK1, nullptr, {} },
@@ -97,9 +107,10 @@ static volatile LONG g_open, g_page = -1, g_sel, g_pending, g_pendingArg;      /
 static Page& VehiclePage() { for (auto& p : g_pages) if (p.title == S_PAGE_VEHICLE) return p; return g_pages[0]; }
 
 // "ganado_base_spec" -> "Ganado", "lowline_police_spec" -> "Lowline (police)" (suffix in the user's language)
+static std::vector<std::wstring> g_vehLabels;
 static void BuildVehiclePage()
 {
-    static std::vector<std::wstring> labels;
+    std::vector<std::wstring>& labels = g_vehLabels;
     const int n = (int)(sizeof g_vehicleSpecs / sizeof g_vehicleSpecs[0]);
     labels.reserve(n);
     for (int i = 0; i < n; ++i) {
@@ -114,6 +125,7 @@ static void BuildVehiclePage()
         labels.push_back(w);
     }
     auto& items = VehiclePage().items;
+    items.push_back({ S_SIT_SPAWNED, ACT_NONE, &t_sitInSpawned, { "PLAYER_PED_ID" } });
     for (int i = 0; i < n; ++i) items.push_back({ S_PAGE_VEHICLE, ACT_SPAWN, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING" }, i, labels[i].c_str() });
 }
 // "weaponspec_pistol_military_default" -> "Pistol military default"
@@ -129,8 +141,23 @@ static void BuildWeaponsPage()
         if (!w.empty() && w[0] >= L'a' && w[0] <= L'z') w[0] -= 32;
         g_weaponLabels.push_back(w);
     }
-    for (auto& p : g_pages) if (p.title == S_PAGE_WEAPONS)
+    for (auto& p : g_pages) if (p.title == S_PAGE_WEAPONS) {
+        p.items.push_back({ S_TP_GUN, ACT_NONE, &t_tpGun, { "PLAYER_PED_ID", "SET_ENTITY_COORDS" } });
+        p.items.push_back({ S_VEH_GUN, ACT_NONE, &t_vehGun, { "PLAYER_PED_ID" } });
         for (int i = 0; i < n; ++i) p.items.push_back({ S_PAGE_WEAPONS, ACT_GIVE_WEAPON, nullptr, { "PLAYER_PED_ID" }, i, g_weaponLabels[i].c_str() });
+    }
+}
+static std::vector<std::wstring> g_pedLabels;
+static void BuildModelPage()
+{
+    const int humans = (int)(sizeof g_pedModelsHuman / sizeof g_pedModelsHuman[0]), animals = (int)(sizeof g_pedModelsAnimal / sizeof g_pedModelsAnimal[0]);
+    g_pedLabels.reserve(humans + animals);
+    for (int i = 0; i < humans + animals; ++i) { std::string s = i < humans ? g_pedModelsHuman[i] : g_pedModelsAnimal[i - humans]; g_pedLabels.push_back(std::wstring(s.begin(), s.end())); }
+    for (auto& p : g_pages) if (p.title == S_PAGE_MODEL) {
+        p.items.push_back({ S_MODEL_BACK, ACT_PED, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "SET_ENTITY_COORDS" }, -1 });
+        for (int i = 0; i < humans + animals; ++i)
+            p.items.push_back({ S_PAGE_MODEL, ACT_PED, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING" }, i, g_pedLabels[i].c_str() });
+    }
 }
 // Fixed points first, then the named places (resolved by the game when one is picked).
 static const int POINT_COUNT = (int)(sizeof g_teleportPoints / sizeof g_teleportPoints[0]), PLACE_COUNT = (int)(sizeof g_placeIds / sizeof g_placeIds[0]);
@@ -175,10 +202,23 @@ struct Closure { void* ctx; void* invoke; void* copy; void* destroy; };
 struct alignas(32) SpawnParams { UINT8 raw[0x60]; };
 // Diagnostic pass-through wrappers around the three closures of a request: they only log and forward.
 static UINT8* g_gameBase; static volatile LONG g_cbDone, g_cbFail, g_cbCond; static void* volatile g_lastEntity;
+// What to do with a vehicle once the game has made it: sit in it (menu) or throw it (vehicle gun).
+struct Arrival { int request; int kind; float vel[3]; Entity ref; bool done; DWORD at; };
+static std::vector<Arrival> g_arrivals; static SRWLOCK g_arrivalLock = SRWLOCK_INIT;
+static bool g_refKnown;                                    // 2a6520 (entity object -> script reference) checked
 static void SpawnDone(void* ctx, int id, void* entity)
 {
     char l[160]; sprintf(l, "spawn callback: request %d created entity %p", id, entity); shviLog(l);
     g_lastEntity = entity; InterlockedIncrement(&g_cbDone);
+    // Entity object -> the 16-byte reference scripts use; the game's own completion makes the same call.
+    Entity ref = { 0, 0 };
+    if (entity && g_refKnown) ((void (*)(void*, Entity*, int))(g_gameBase + 0x2a6520))(entity, &ref, 2);
+    AcquireSRWLockExclusive(&g_arrivalLock);
+    Arrival* hit = nullptr;
+    for (auto& a : g_arrivals) if (!a.done && a.request == id) { hit = &a; break; }
+    if (!hit) for (auto& a : g_arrivals) if (!a.done) { hit = &a; break; }
+    if (hit) { hit->ref = ref; hit->done = true; hit->at = GetTickCount(); }
+    ReleaseSRWLockExclusive(&g_arrivalLock);
     ((void (*)(void*, int, void*))(g_gameBase + 0x4ab8fc0))(ctx, id, entity);
 }
 static void SpawnFail(void* ctx, int id)
@@ -205,6 +245,8 @@ static int SpawnVehicle(UINT64 model, float x, float y, float z, float heading)
     if (!base || memcmp(base + 0x4ab82c0, sigNative, sizeof sigNative) || memcmp(base + 0x7920b0, sigRequest, sizeof sigRequest)) return -100;
 
     g_gameBase = base;
+    static const UINT8 sigRef[] = { 0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x38, 0xC5, 0xF8, 0x57, 0xC0, 0x48, 0x89, 0xD6 };   // 2a6520
+    g_refKnown = !memcmp(base + 0x2a6520, sigRef, sizeof sigRef);
     auto lockEnter   = (void (*)(void*))(base + 0x4b40);
     auto lockLeave   = (void (*)(void*))(base + 0x4d9dab0);
     auto canRequest  = (bool (*)(void*))(base + 0x4ab85f0);
@@ -301,6 +343,164 @@ static int GiveWeapon(Entity ped, UINT32 spec, int ammo)
     return result;
 }
 
+// ---- player model: make a ped of another model and hand the player over to it (experimental).
+// The game has no "set player model". What it has is the switch between its playable characters; the native
+// behind that (0AB768C90340657C: player index, ped, 0, 1, 1) makes any ped the player's ped. So: ask the ped
+// manager for a ped of the wanted model (c4ff40 with our own callbacks, as for vehicles), then switch to it.
+// The player's own ped stays in the world and is switched back to on request or when the new one dies.
+// All of this was read from the code of title build 930.048.020 and is checked before use.
+// While another model is played the game does not know which story character is active: switch back before
+// saving or starting a mission.
+static const UINT64 kChangePlayerPed = 0x0AB768C90340657Cull;
+static const UINT64 kDeleteEntity = 0xC9AB631CDA6A22BDull;     // (Entity* slot)
+struct alignas(16) PedPlace { float pos[4]; UINT32 modelIdx; float heading; UINT32 pad[2]; };
+struct alignas(16) PedDesc { UINT8 raw[0x200]; };
+struct alignas(16) PedMatrix { float m[16]; };
+static UINT32 g_pedOwner;
+static struct { volatile LONG state; Entity ref; DWORD at; } g_pedMade;   // state: 1 asked, 2 made, 3 failed
+static Entity g_ownPed, g_tempPed; static bool g_swapped; static int g_pedIndex;
+
+static void PedRegisterGuarded(void* ped, Entity* ref)
+{
+    __try {                                                // hand the ped to the calling script, as the game's completion does
+        Entity own = { 0, 0 };
+        ((void (*)(Entity*, void*, UINT32, UINT32, int, int))(g_gameBase + 0x1933520))(&own, ped, g_pedOwner, 0xFFFFFFFF, 0, 0);
+        if (own.valid()) *ref = own;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
+static void PedDone(void**, int, void* ped)
+{
+    Entity ref = { 0, 0 };
+    if (ped) { ((void (*)(void*, Entity*, int))(g_gameBase + 0x2a6520))(ped, &ref, 2); PedRegisterGuarded(ped, &ref); }
+    g_pedMade.ref = ref; g_pedMade.at = GetTickCount();
+    InterlockedExchange(&g_pedMade.state, ref.valid() ? 2 : 3);
+}
+static void PedFail(void**, int) { InterlockedExchange(&g_pedMade.state, 3); }
+static bool PedCond(void**, int) { return true; }
+static bool PedSupported(UINT8* base)
+{
+    static const UINT8 sigRequest[] = { 0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x81, 0xEC, 0x78 };   // c4ff40
+    static const UINT8 sigDesc[]    = { 0x56, 0x57, 0x48, 0x83, 0xEC, 0x38, 0xC5, 0xF8, 0x29, 0x74, 0x24, 0x20, 0x31, 0xFF, 0x48, 0x89 };   // 9ac2e0
+    static const UINT8 sigPlace[]   = { 0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x68, 0xC5, 0x78, 0x29, 0x4C, 0x24, 0x50, 0xC5 };   // 4bed600
+    static const UINT8 sigCopy[]    = { 0x48, 0x85, 0xC9, 0x74, 0x06, 0x48, 0x8B, 0x02, 0x48, 0x89, 0x01, 0xC3 };                           // 1167b0
+    static const UINT8 sigDef[]     = { 0x56, 0x48, 0x8B, 0x05 };                                                                           // 1a3430
+    static const UINT8 sigRef[]     = { 0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x38, 0xC5, 0xF8, 0x57, 0xC0, 0x48, 0x89, 0xD6 };   // 2a6520
+    return base && !memcmp(base + 0xc4ff40, sigRequest, sizeof sigRequest) && !memcmp(base + 0x9ac2e0, sigDesc, sizeof sigDesc)
+        && !memcmp(base + 0x4bed600, sigPlace, sizeof sigPlace) && !memcmp(base + 0x1167b0, sigCopy, sizeof sigCopy)
+        && !memcmp(base + 0x1a3430, sigDef, sizeof sigDef) && !memcmp(base + 0x2a6520, sigRef, sizeof sigRef);
+}
+// Returns the request id (>= 0); -1 refused by the game, -2 the game has no such ped, -3 placement refused,
+// -4 no script thread, -8 a fault inside the game, -100 unknown game build.
+static int RequestPed(UINT32 defHash, float x, float y, float z, float headingRad)
+{
+    ShviStatus st = { sizeof(ShviStatus) }; shviGetStatus(&st);
+    UINT8* base = (UINT8*)st.gameBase;
+    if (!PedSupported(base)) return -100;
+    g_gameBase = base;
+    auto lockEnter = (void (*)(void*))(base + 0x4b40);
+    auto lockLeave = (void (*)(void*))(base + 0x4d9dab0);
+    void* nativeLock = base + 0xaad44e0;
+    int result = -9;
+    lockEnter(nativeLock);
+    __try {
+        UINT64* def = ((UINT64* (*)(UINT32))(base + 0x1a3430))(defHash);
+        UINT64 key = def ? *def : 0;
+        if (!key) result = -2;
+        else {
+            alignas(16) float pos[4] = { x, y, z, 0 };
+            static PedPlace place; memset(&place, 0, sizeof place); place.modelIdx = 0x3fffff;
+            bool placed = ((bool (*)(const float*, bool, UINT64, float, PedPlace*, bool))(base + 0x4bed600))(pos, false, key, headingRad, &place, false);
+            int sid = 0; ((void (*)(int*))(base + 0x4f61e80))(&sid);
+            UINT8* thread = sid ? ((UINT8* (*)(int))(base + 0x4f61f30))(sid) : nullptr;
+            if (!placed) result = -3;
+            else if (!thread) result = -4;
+            else {
+                float h = place.heading, s = sinf(h), c = cosf(h);
+                static PedMatrix mat;
+                float rows[16] = { c, s, 0, 0,  -s, c, 0, 0,  0, 0, 1, 0,  place.pos[0], place.pos[1], place.pos[2], place.pos[3] };
+                memcpy(mat.m, rows, sizeof rows);
+                static PedDesc d; memset(&d, 0, sizeof d);
+                ((void (*)(void*, UINT32*, void*))(base + 0x9ac2e0))(&d, &place.modelIdx, &mat);
+                *(UINT16*)(d.raw + 0) = 1; *(UINT32*)(d.raw + 4) = 7; d.raw[8] = 6;
+                d.raw[0x60] = 0; d.raw[0x61] = 1; d.raw[0x62] = 0; d.raw[0x63] = 1; d.raw[0x64] = 1; d.raw[0x6d] = 1; d.raw[0x73] = 1;
+                *(UINT32*)(d.raw + 0xa0) = defHash;
+                g_pedOwner = *(UINT32*)(thread + 0x348);
+                *(UINT32*)(d.raw + 0x154) = g_pedOwner; *(UINT32*)(d.raw + 0x158) = 0;
+                static void* ctx; static UINT8 zero[32];
+                static Closure done, fail, cond;
+                done = { &ctx, (void*)PedDone, base + 0x1167b0, base + 0x4380 };
+                fail = { &ctx, (void*)PedFail, base + 0x1167b0, base + 0x4380 };
+                cond = { &ctx, (void*)PedCond, base + 0x1167b0, base + 0x4380 };
+                InterlockedExchange(&g_pedMade.state, 1); g_pedMade.at = GetTickCount();
+                result = ((int (*)(Closure*, Closure*, Closure*, void*, UINT16, void*))(base + 0xc4ff40))(&done, &fail, &cond, &d, 1, zero);
+                if (result < 0) { result = -1; InterlockedExchange(&g_pedMade.state, 0); }
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { result = -8; InterlockedExchange(&g_pedMade.state, 0); }
+    lockLeave(nativeLock);
+    return result;
+}
+static const int HUMAN_COUNT = (int)(sizeof g_pedModelsHuman / sizeof g_pedModelsHuman[0]), ANIMAL_COUNT = (int)(sizeof g_pedModelsAnimal / sizeof g_pedModelsAnimal[0]);
+static const char* PedName(int i) { return i < HUMAN_COUNT ? g_pedModelsHuman[i] : g_pedModelsAnimal[i - HUMAN_COUNT]; }
+static bool SwitchTo(Entity ped) { return shviNativeExists(kChangePlayerPed) && invoke<int>(kChangePlayerPed, 0, ped, 0, 1, 1) & 0xFF; }
+static void DeletePed(Entity* e)
+{
+    if (e->valid() && shviNativeExists(kDeleteEntity)) invokeVoid(kDeleteEntity, (UINT64)e);
+    *e = { 0, 0 };
+}
+static void BackToOwnPed(bool tell)
+{
+    if (!g_swapped) { if (tell) Toast(T(S_T_MODEL_OWN)); return; }
+    Entity now = Player();
+    if (now.valid() && g_ownPed.valid()) { Vector3 v = Coords(now); SetCoords(g_ownPed, v.x, v.y, v.z); }
+    bool ok = SwitchTo(g_ownPed);
+    char line[120]; sprintf(line, "player model: back to own ped -> %d", ok); shviLog(line);
+    if (!ok) { Toast(T(S_T_MODEL_FAIL), 6000); return; }
+    g_swapped = false;
+    DeletePed(&g_tempPed);
+    Toast(T(S_T_MODEL_BACK));
+}
+// Runs every frame while a ped is being made or another model is played.
+static void ModelTick(Entity ped)
+{
+    wchar_t b[200];
+    LONG st = g_pedMade.state;
+    if (st == 3 || (st == 1 && GetTickCount() - g_pedMade.at > 20000)) { InterlockedExchange(&g_pedMade.state, 0); Toast(T(S_T_MODEL_FAIL), 6000); }
+    else if (st == 2 && GetTickCount() - g_pedMade.at > 600) {
+        InterlockedExchange(&g_pedMade.state, 0);
+        Entity made = g_pedMade.ref, old = g_tempPed;
+        if (!g_swapped) g_ownPed = ped;
+        bool ok = SwitchTo(made);
+        char line[160]; sprintf(line, "player model: switch to %s -> %d", PedName(g_pedIndex), ok); shviLog(line);
+        if (ok) {
+            g_swapped = true; g_tempPed = made;
+            DeletePed(&old);                                // the model played before this one
+            std::string n = PedName(g_pedIndex); std::wstring w(n.begin(), n.end());
+            swprintf(b, 200, T(S_T_MODEL_ON), w.c_str()); Toast(b, 12000);
+        } else { DeletePed(&made); Toast(T(S_T_MODEL_FAIL), 6000); }
+    }
+    if (g_swapped) {
+        static DWORD last;
+        if (GetTickCount() - last > 250 && N("GET_ENTITY_HEALTH") && N("SET_ENTITY_HEALTH")) {
+            last = GetTickCount();
+            if (invoke<int>(N("GET_ENTITY_HEALTH"), ped) <= 0) { BackToOwnPed(false); return; }   // the played ped died
+            int hp = invoke<int>(N("GET_ENTITY_HEALTH"), g_ownPed), max = MaxHealth(g_ownPed, hp);  // the waiting own ped must survive
+            if (hp > 0 && hp < max) SetHealth(g_ownPed, max);
+        }
+    }
+}
+
+static int g_gunVehicle = -1;                              // what the vehicle gun fires: the last vehicle picked from the list
+static void Expect(int request, int kind, const float* vel)
+{
+    Arrival a = {}; a.request = request; a.kind = kind; a.at = GetTickCount();
+    if (vel) { a.vel[0] = vel[0]; a.vel[1] = vel[1]; a.vel[2] = vel[2]; }
+    AcquireSRWLockExclusive(&g_arrivalLock);
+    if (g_arrivals.size() > 64) g_arrivals.erase(g_arrivals.begin());
+    g_arrivals.push_back(a);
+    ReleaseSRWLockExclusive(&g_arrivalLock);
+}
+
 static void DoAction(int a, int arg = 0)
 {
     wchar_t b[160];
@@ -329,7 +529,7 @@ static void DoAction(int a, int arg = 0)
         Toast(T(S_T_RETURNED)); break;
     case ACT_SPAWN: {
         const char* spec = g_vehicleSpecs[arg];
-        const wchar_t* name = Label(VehiclePage().items[arg]);
+        const wchar_t* name = g_vehLabels[arg].c_str();
         // spec hash -> the 64-bit model key the game itself passes to the create request
         UINT64 model = invoke<UINT64>(0x745232A5EAF4CDBFull, (DWORD)Joaat(spec));
         int known = model ? invoke<int>(0x53852E42645E00E9ull, model) & 0xFF : 0;
@@ -337,6 +537,8 @@ static void DoAction(int a, int arg = 0)
         Vector3 v = Coords(ped);
         float h = invoke<float>(N("GET_ENTITY_HEADING"), ped) * 3.14159265f / 180.0f;
         int req = SpawnVehicle(model, v.x - sinf(h) * 6.0f, v.y + cosf(h) * 6.0f, v.z + 0.5f, h);
+        g_gunVehicle = arg;
+        if (req > 0 && t_sitInSpawned) Expect(req, 0, nullptr);
         if (req == -100) swprintf(b, 160, L"%ls", T(S_T_UNKNOWN_BUILD));
         else if (req <= -10) swprintf(b, 160, T(S_T_REFUSED), name, -req - 10);
         else swprintf(b, 160, T(S_T_REQUESTED), name);
@@ -379,6 +581,18 @@ static void DoAction(int a, int arg = 0)
         Toast(b, 6000);
         char line[200]; sprintf(line, "give weapon %s -> %d", g_weaponSpecs[arg], req); shviLog(line);
         break; }
+    case ACT_PED: {
+        if (arg < 0) { BackToOwnPed(true); break; }
+        if (g_pedMade.state) break;                            // one at a time
+        if (!shviNativeExists(kChangePlayerPed)) { Toast(T(S_T_NOT_MAPPED)); break; }
+        Vector3 v = Coords(ped);
+        float h = invoke<float>(N("GET_ENTITY_HEADING"), ped) * 3.14159265f / 180.0f;
+        g_pedIndex = arg;
+        int req = RequestPed(Joaat(PedName(arg)), v.x - sinf(h) * 1.5f, v.y + cosf(h) * 1.5f, v.z, h);
+        char line[200]; sprintf(line, "player model: request %s -> %d", PedName(arg), req); shviLog(line);
+        if (req == -100) Toast(T(S_T_UNKNOWN_BUILD));
+        else if (req < 0) { swprintf(b, 160, T(S_T_MODEL_NO), g_pedLabels[arg].c_str(), -req); Toast(b, 6000); }
+        break; }
     case ACT_SET_TIME: {
         invokeVoid(0x88FE2CC95483DAE3ull, arg, 0, 0);                                                   // SET_CLOCK_TIME(hour, minute, second)
         int h = invoke<int>(N("GET_CLOCK_HOURS")), m = invoke<int>(N("GET_CLOCK_MINUTES"));
@@ -391,14 +605,243 @@ static void DoAction(int a, int arg = 0)
     }
 }
 
+// ------------------------------------------------------------------------------------------ fly mode and guns
+static volatile LONG g_focus;                              // the game window has the keyboard (set by the overlay thread)
+static bool Key(int vk) { return g_focus && (GetAsyncKeyState(vk) & 0x8000) != 0; }
+static const UINT64 kVehiclePedIsIn = 0x1BAF6545A8D34CFDull;   // (ped) -> vehicle, zero when on foot
+static const UINT64 kWarpIntoSeat   = 0xEE3A097B6582F6EBull;   // (ped, vehicle, int seat): -1 = driver
+static const UINT64 kSetHeading     = 0xBA3B9AE430D463F9ull;   // (Entity, float radians)
+static const UINT64 kSetVelocity    = 0x6C024422F1CAC1EAull;   // (Entity, Vector3); read from the code, not recorded
+static const UINT64 kCamPos = 0x13D4BE90ACAD1FDAull, kCamRot = 0x7A22D9359FD97A42ull;   // () -> Vector3; (int order) -> Vector3 radians
+
+// The camera on screen: rows right / forward / up / position. The game keeps this frame at a02cf40 (title
+// build 930.048.020, checked through the functions next to it); on another build the natives give position
+// and rotation, and the rows are rebuilt from pitch and yaw.
+struct CamFrame { float right[3], fwd[3], up[3], pos[3]; };
+static bool ReadCamMemory(UINT8* base, CamFrame* c)
+{
+    __try {
+        const float* m = (const float*)(base + 0xa02cf40);
+        for (int i = 0; i < 3; ++i) { c->right[i] = m[i]; c->fwd[i] = m[4 + i]; c->up[i] = m[8 + i]; c->pos[i] = m[12 + i]; }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    float len = c->fwd[0] * c->fwd[0] + c->fwd[1] * c->fwd[1] + c->fwd[2] * c->fwd[2];
+    return len > 0.98f && len < 1.02f && (c->pos[0] != 0 || c->pos[1] != 0);
+}
+static bool ReadCam(CamFrame* c)
+{
+    static int known = -1; static UINT8* base;
+    if (known < 0) {
+        ShviStatus st = { sizeof(ShviStatus) }; shviGetStatus(&st);
+        base = (UINT8*)st.gameBase;
+        static const UINT8 sigNative[] = { 0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x81, 0xEC, 0xB0, 0x08, 0x00, 0x00 };   // 4ab82c0
+        if (base) known = !memcmp(base + 0x4ab82c0, sigNative, sizeof sigNative);
+    }
+    if (known == 1 && ReadCamMemory(base, c)) return true;
+    if (!shviNativeExists(kCamPos) || !shviNativeExists(kCamRot)) return false;
+    Vector3 pos = invoke<Vector3>(kCamPos), rot = invoke<Vector3>(kCamRot, 2);
+    if (pos.x == 0 && pos.y == 0 && pos.z == 0) return false;
+    float sx = sinf(rot.x), cx = cosf(rot.x), sz = sinf(rot.z), cz = cosf(rot.z);
+    c->fwd[0] = -sz * cx; c->fwd[1] = cz * cx; c->fwd[2] = sx;
+    c->right[0] = cz; c->right[1] = sz; c->right[2] = 0;
+    c->up[0] = c->right[1] * c->fwd[2] - c->right[2] * c->fwd[1];
+    c->up[1] = c->right[2] * c->fwd[0] - c->right[0] * c->fwd[2];
+    c->up[2] = c->right[0] * c->fwd[1] - c->right[1] * c->fwd[0];
+    c->pos[0] = pos.x; c->pos[1] = pos.y; c->pos[2] = pos.z;
+    return true;
+}
+static void Stop(Entity e)
+{
+    if (shviNativeExists(kSetVelocity)) { Vector3 zero = { 0, 0, 0, 0 }; invokeVoid(kSetVelocity, e, zero); }
+}
+
+// Fly mode: the player (or the vehicle the player sits in) is put where the keys say, every frame, along
+// the direction the camera looks. The game's own movement is overridden, so walls do not stop it.
+static DWORD g_fallGuardUntil;                             // after flying: health is kept full while landing
+static bool g_flying;
+static void FlyTick(Entity ped, float dt)
+{
+    static Entity target; static float pos[3];
+    if (!t_fly) {
+        if (g_flying) { g_flying = false; g_fallGuardUntil = GetTickCount() + 8000; Toast(T(S_T_FLY_OFF)); }
+        return;
+    }
+    Entity e = ped;
+    if (shviNativeExists(kVehiclePedIsIn)) { Entity v = invoke<Entity>(kVehiclePedIsIn, ped); if (v.valid()) e = v; }
+    if (!g_flying || e.id != target.id || e.type != target.type) {
+        Vector3 c = Coords(e); pos[0] = c.x; pos[1] = c.y; pos[2] = c.z; target = e;
+        if (!g_flying) Toast(T(S_T_FLY_ON), 9000);
+        g_flying = true;
+    }
+    CamFrame c;
+    if (!ReadCam(&c)) return;
+    float f = (Key('W') ? 1.0f : 0.0f) - (Key('S') ? 1.0f : 0.0f), r = (Key('D') ? 1.0f : 0.0f) - (Key('A') ? 1.0f : 0.0f);
+    float u = (Key(VK_SPACE) ? 1.0f : 0.0f) - (Key(VK_CONTROL) ? 1.0f : 0.0f);
+    float step = g_flySpeed * (Key(VK_SHIFT) ? 4.0f : 1.0f) * (Key(VK_MENU) ? 0.2f : 1.0f) * dt;
+    for (int i = 0; i < 3; ++i) pos[i] += (c.fwd[i] * f + c.right[i] * r) * step;
+    pos[2] += u * step;
+    SetCoords(e, pos[0], pos[1], pos[2]);
+    Stop(e);
+    if (shviNativeExists(kSetHeading)) invokeVoid(kSetHeading, e, atan2f(-c.fwd[0], c.fwd[1]));
+}
+
+// Vehicles the game has finished making for us (see SpawnDone).
+struct Thrown { Entity ref; Vector3 vel; int ticks; };
+static std::vector<Thrown> g_thrown;
+static bool ArrivalsWaiting()
+{
+    AcquireSRWLockShared(&g_arrivalLock); bool any = !g_arrivals.empty(); ReleaseSRWLockShared(&g_arrivalLock);
+    return any || !g_thrown.empty();
+}
+static void ArrivalsTick(Entity ped)
+{
+    Arrival todo[8]; int n = 0; DWORD now = GetTickCount();
+    AcquireSRWLockExclusive(&g_arrivalLock);
+    for (size_t i = 0; i < g_arrivals.size();) {
+        Arrival& a = g_arrivals[i];
+        bool ready = a.done && now - a.at >= (a.kind == 0 ? 250u : 0u);
+        if (ready && n < 8) { todo[n++] = a; g_arrivals.erase(g_arrivals.begin() + i); }
+        else if (!a.done && now - a.at > 30000) g_arrivals.erase(g_arrivals.begin() + i);
+        else ++i;
+    }
+    ReleaseSRWLockExclusive(&g_arrivalLock);
+    for (int i = 0; i < n; ++i) {
+        if (!todo[i].ref.valid()) continue;
+        if (todo[i].kind == 0) { if (shviNativeExists(kWarpIntoSeat)) invokeVoid(kWarpIntoSeat, ped, todo[i].ref, -1); }
+        else g_thrown.push_back({ todo[i].ref, { todo[i].vel[0], todo[i].vel[1], todo[i].vel[2], 0 }, 8 });
+    }
+    for (size_t i = 0; i < g_thrown.size();) {
+        if (shviNativeExists(kSetVelocity)) invokeVoid(kSetVelocity, g_thrown[i].ref, g_thrown[i].vel);
+        if (--g_thrown[i].ticks <= 0) g_thrown.erase(g_thrown.begin() + i); else ++i;
+    }
+}
+
+// Where the player is aiming: a ray from the camera through the middle of the screen, cast with the game's
+// own line test (start C22B06F181160A27, result AEF704E212175383: both recorded from the game). The result
+// comes a frame or two later and a started test must be read until it ends, or its slot stays taken.
+static const UINT64 kProbeStart = 0xC22B06F181160A27ull;   // (Vector3 from, Vector3 to, int flags, Entity ignore, int options) -> handle
+static const UINT64 kProbeResult = 0xAEF704E212175383ull;  // (handle, int* hit, Vector3* end, Vector3* normal, Entity* entity, bool) -> 0 gone, 1 running, 2 done
+static int g_probe; static DWORD g_probeAt;
+static void ProbeTick(Entity ped)
+{
+    if (!g_probe) return;
+    struct alignas(16) Out { Vector3 end, normal; Entity ent; int hit; };       // the game stores the vectors aligned
+    static Out o; memset(&o, 0, sizeof o);
+    int st = invoke<int>(kProbeResult, g_probe, (UINT64)&o.hit, (UINT64)&o.end, (UINT64)&o.normal, (UINT64)&o.ent, false);
+    if (st == 1 && GetTickCount() - g_probeAt < 3000) return;
+    g_probe = 0;
+    if (st == 2 && o.hit) SetCoords(ped, o.end.x + o.normal.x * 0.6f, o.end.y + o.normal.y * 0.6f, o.end.z + o.normal.z * 0.6f + 1.0f);
+    else Toast(T(S_T_NO_AIM), 2500);
+}
+
+// The guns act when the player fires while aiming (right mouse button held, left pressed).
+static void GunTick(Entity ped)
+{
+    static bool wasFire; static DWORD lastVehicle;
+    bool aim = Key(VK_RBUTTON), fire = Key(VK_LBUTTON), edge = fire && !wasFire;
+    wasFire = fire;
+    ProbeTick(ped);
+    if (!aim || !fire || (!t_tpGun && !t_vehGun)) return;
+    CamFrame c;
+    if (!ReadCam(&c)) return;
+    DWORD now = GetTickCount();
+    if (t_vehGun && now - lastVehicle > 400) {
+        lastVehicle = now;
+        const int count = (int)(sizeof g_vehicleSpecs / sizeof g_vehicleSpecs[0]);
+        if (g_gunVehicle < 0) for (int i = 0; i < count; ++i) if (!strcmp(g_vehicleSpecs[i], "ganado_base_spec")) g_gunVehicle = i;
+        if (g_gunVehicle < 0) g_gunVehicle = 0;
+        UINT64 model = invoke<UINT64>(0x745232A5EAF4CDBFull, (DWORD)Joaat(g_vehicleSpecs[g_gunVehicle]));
+        if (model) {
+            Vector3 me = Coords(ped);
+            // in front of the player, on the line the camera looks along
+            float x = me.x + c.fwd[0] * 6.0f, y = me.y + c.fwd[1] * 6.0f, z = me.z + 1.0f + c.fwd[2] * 6.0f;
+            float vel[3] = { c.fwd[0] * 70.0f, c.fwd[1] * 70.0f, c.fwd[2] * 70.0f };
+            int req = SpawnVehicle(model, x, y, z, atan2f(-c.fwd[0], c.fwd[1]));
+            if (req > 0) Expect(req, 1, vel);
+            else if (req == -100) { Toast(T(S_T_UNKNOWN_BUILD)); t_vehGun = false; }
+        }
+    }
+    if (t_tpGun && edge) {
+        if (!shviNativeExists(kProbeStart) || !shviNativeExists(kProbeResult)) { Toast(T(S_T_NOT_MAPPED)); t_tpGun = false; }
+        else if (!g_probe) {
+            Vector3 from = { c.pos[0] + c.fwd[0], c.pos[1] + c.fwd[1], c.pos[2] + c.fwd[2], 0 };
+            Vector3 to = { c.pos[0] + c.fwd[0] * 1500.0f, c.pos[1] + c.fwd[1] * 1500.0f, c.pos[2] + c.fwd[2] * 1500.0f, 0 };
+            g_probe = invoke<int>(kProbeStart, from, to, 0x117, ped, 7);       // 0x101 is what the game passes; + vehicles, peds, objects
+            g_probeAt = GetTickCount();
+            if (!g_probe) Toast(T(S_T_NO_AIM), 2500);
+        }
+    }
+}
+
+// ---- the "infinite" toggles: every 250 ms the value is put back to full.
+// Invincibility: "cannot be damaged" (46F179E0F2F92ADD, read from the code) plus all damage proofs
+// (9076F4470511F663, recorded: the game clears them at every load, so they are set again each time).
+// Stamina: 76405DE098A97F2F(ped, 1.0) is what the game itself calls at load; oxygen 16CA1E254AE061BD(0, 100).
+// Armour: six pools on the ped (they exist only while an armour garment is worn), each put back to its maximum.
+// Ammo: the ammunition the ped carries is topped up per type; the clip in the weapon is still reloaded.
+static const UINT64 kCanBeDamaged = 0x46F179E0F2F92ADDull, kSetProofs = 0x9076F4470511F663ull;
+static const UINT64 kRestoreStamina = 0x76405DE098A97F2Full, kSetOxygen = 0x16CA1E254AE061BDull;
+static const UINT64 kArmour = 0x8A0D044446E8FB87ull, kArmourMax = 0x9B2B5774602469A3ull, kSetArmour = 0xD4074D363491668Full;
+static const UINT64 kAmmo = 0xAA86B93EC62DDFCEull, kSetAmmo = 0xEE189281A02E1E0Full;
+static const char* const g_ammoTypes[] = { "ammo_pistol", "ammo_revolver", "ammo_smg", "ammo_rifle", "ammo_marksman", "ammo_shotgun", "ammo_sniper", "ammo_mg",
+    "ammo_minigun", "ammo_sporting", "ammo_launched_grenade", "ammo_launched_rpg", "ammo_launched_homing", "ammo_launched_spear", "ammo_thrown_grenade", "ammo_molotov" };
+static void CheatsTick(Entity ped)
+{
+    static bool godWas; static int most[sizeof g_ammoTypes / sizeof g_ammoTypes[0]];
+    bool canGod = shviNativeExists(kCanBeDamaged) && shviNativeExists(kSetProofs);
+    if (t_god) {
+        if (canGod) { invokeVoid(kCanBeDamaged, ped, false); invokeVoid(kSetProofs, ped, 0xFF, false); }
+        int hp = invoke<int>(N("GET_ENTITY_HEALTH"), ped), max = MaxHealth(ped, hp);
+        if (hp > 0 && hp < max) SetHealth(ped, max);
+        godWas = true;
+    } else if (godWas) {
+        godWas = false;
+        if (canGod) { invokeVoid(kCanBeDamaged, ped, true); invokeVoid(kSetProofs, ped, 0, false); }
+    }
+    if (t_stamina) {
+        if (shviNativeExists(kRestoreStamina)) invokeVoid(kRestoreStamina, ped, 1.0f);
+        if (shviNativeExists(kSetOxygen)) invokeVoid(kSetOxygen, 0, 100.0f);
+    }
+    if (t_armor && shviNativeExists(kArmour) && shviNativeExists(kArmourMax) && shviNativeExists(kSetArmour)) {
+        for (int pool = 0; pool < 6; ++pool) {
+            float max = invoke<float>(kArmourMax, ped, pool), cur = invoke<float>(kArmour, ped, pool);
+            if (max > 0.0f && max < 100000.0f && cur >= 0.0f && cur < max) invokeVoid(kSetArmour, ped, max, pool, false);
+        }
+    }
+    if (t_ammo && shviNativeExists(kAmmo) && shviNativeExists(kSetAmmo)) {
+        for (int i = 0; i < (int)(sizeof g_ammoTypes / sizeof g_ammoTypes[0]); ++i) {
+            DWORD type = Joaat(g_ammoTypes[i]);
+            int have = invoke<int>(kAmmo, ped, type);
+            if (have <= 0 || have > 9999) continue;                      // a type the player does not carry is left alone
+            if (have > most[i]) most[i] = have;
+            int want = most[i] < 60 ? 60 : most[i];
+            if (have < want) invokeVoid(kSetAmmo, ped, type, want, (DWORD)0xBC9403C8);   // reason "Pickup", as the game's own pickups
+        }
+    }
+}
+
 static void ScriptMain()
 {
     LoadNatives();
-    DWORD lastKeep = 0, lastWanted = 0;
+    DWORD lastKeep = 0, lastWanted = 0, lastCheats = 0; bool cheatsWere = false;
+    LARGE_INTEGER freq, prev; QueryPerformanceFrequency(&freq); QueryPerformanceCounter(&prev);
     for (;;) {
+        LARGE_INTEGER nowT; QueryPerformanceCounter(&nowT);
+        float dt = (float)((nowT.QuadPart - prev.QuadPart) / (double)freq.QuadPart); prev = nowT;
+        if (dt > 0.1f) dt = 0.1f;
         int a = InterlockedExchange(&g_pending, 0);
         if (a) DoAction(a, g_pendingArg);
-        if (t_keepHealth && GetTickCount() - lastKeep > 250 && N("PLAYER_PED_ID") && N("GET_ENTITY_HEALTH") && N("SET_ENTITY_HEALTH")) {
+        if ((t_fly || g_flying || t_tpGun || t_vehGun || g_pedMade.state || g_swapped || g_probe || ArrivalsWaiting()) && N("PLAYER_PED_ID") && N("GET_ENTITY_COORDS") && N("SET_ENTITY_COORDS")) {
+            Entity ped = Player();
+            if (ped.valid()) { FlyTick(ped, dt); GunTick(ped); ArrivalsTick(ped); if (g_pedMade.state || g_swapped) ModelTick(ped); }
+        }
+        bool cheats = t_god || t_stamina || t_armor || t_ammo;
+        if ((cheats || cheatsWere) && GetTickCount() - lastCheats > 250 && N("PLAYER_PED_ID") && N("GET_ENTITY_HEALTH") && N("SET_ENTITY_HEALTH")) {
+            lastCheats = GetTickCount(); cheatsWere = cheats;
+            Entity ped = Player();
+            if (ped.valid()) CheatsTick(ped);
+        }
+        bool guard = (int)(g_fallGuardUntil - GetTickCount()) > 0;
+        if ((t_keepHealth || guard) && GetTickCount() - lastKeep > (guard ? 30u : 250u) && N("PLAYER_PED_ID") && N("GET_ENTITY_HEALTH") && N("SET_ENTITY_HEALTH")) {
             lastKeep = GetTickCount();
             Entity ped = Player();
             if (ped.valid()) {
@@ -416,8 +859,34 @@ static void ScriptMain()
 }
 
 // ------------------------------------------------------------------------------------------ overlay window
-static HWND g_wnd; static HFONT g_font, g_fontBold;
-static const int W = 440, ROW = 26;
+// A click-through window with per-pixel transparency, laid over the game and drawn in the style of the
+// game's own menus: gradient banner, black title bar with a counter, rows with a white highlight, a key
+// hint box, and notifications below. Everything scales with the height of the game window (1 = 1080p).
+static HWND g_wnd; static HFONT g_fTitle, g_fRow, g_fSmall;
+static float g_scale;
+static HDC g_mem; static HBITMAP g_dib; static UINT32* g_px; static int g_cw, g_ch;
+static const int MENU_W = 432, CANVAS_H = 1300;
+static int P(int v) { return (int)(v * g_scale + 0.5f); }
+struct Band { int y0, y1; BYTE a; };
+static std::vector<Band> g_bands;
+
+static void SetScale(float s)
+{
+    if (g_dib && fabsf(s - g_scale) < 0.01f) return;
+    g_scale = s;
+    if (!g_mem) { g_mem = CreateCompatibleDC(nullptr); SetBkMode(g_mem, TRANSPARENT); }
+    for (HFONT* f : { &g_fTitle, &g_fRow, &g_fSmall }) if (*f) DeleteObject(*f);
+    g_fTitle = CreateFontW(-P(38), 0, 0, 0, FW_HEAVY, TRUE, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
+    g_fRow = CreateFontW(-P(18), 0, 0, 0, FW_SEMIBOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
+    g_fSmall = CreateFontW(-P(14), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
+    g_cw = P(MENU_W); g_ch = P(CANVAS_H);
+    BITMAPINFO bi = {}; bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = g_cw; bi.bmiHeader.biHeight = -g_ch;
+    bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32; bi.bmiHeader.biCompression = BI_RGB;
+    HBITMAP old = g_dib;
+    g_dib = CreateDIBSection(g_mem, &bi, DIB_RGB_COLORS, (void**)&g_px, nullptr, 0);
+    SelectObject(g_mem, g_dib);
+    if (old) DeleteObject(old);
+}
 
 static BOOL CALLBACK FindGameWnd(HWND h, LPARAM out)
 {
@@ -430,76 +899,165 @@ static BOOL CALLBACK FindGameWnd(HWND h, LPARAM out)
     return TRUE;
 }
 
-static void Line(HDC dc, int& y, const wchar_t* text, COLORREF col, bool sel = false, const wchar_t* right = nullptr)
+static void Fill(int x0, int y0, int x1, int y1, COLORREF c)
 {
-    RECT r = { 0, y, W, y + ROW };
-    if (sel) { HBRUSH b = CreateSolidBrush(RGB(240, 165, 58)); FillRect(dc, &r, b); DeleteObject(b); col = RGB(26, 19, 5); }
-    SetTextColor(dc, col);
-    RECT t = { 12, y, W - 12, y + ROW };
-    DrawTextW(dc, text, -1, &t, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS);
-    if (right) DrawTextW(dc, right, -1, &t, DT_SINGLELINE | DT_VCENTER | DT_RIGHT);
-    y += ROW;
+    RECT r = { x0, y0, x1, y1 }; HBRUSH b = CreateSolidBrush(c); FillRect(g_mem, &r, b); DeleteObject(b);
+}
+static void Text(HFONT f, const wchar_t* t, int x0, int y0, int x1, int y1, COLORREF c, UINT fmt)
+{
+    RECT r = { x0, y0, x1, y1 };
+    SelectObject(g_mem, f); SetTextColor(g_mem, c);
+    DrawTextW(g_mem, t, -1, &r, fmt | DT_NOPREFIX);
+}
+static int TextHeight(HFONT f, const wchar_t* t, int width)
+{
+    RECT r = { 0, 0, width, 0 };
+    SelectObject(g_mem, f);
+    DrawTextW(g_mem, t, -1, &r, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+    return r.bottom;
+}
+static void Shape(const POINT* pts, int n, COLORREF c)
+{
+    HBRUSH b = CreateSolidBrush(c); HGDIOBJ ob = SelectObject(g_mem, b), op = SelectObject(g_mem, GetStockObject(NULL_PEN));
+    Polygon(g_mem, pts, n);
+    SelectObject(g_mem, ob); SelectObject(g_mem, op); DeleteObject(b);
 }
 
-static int Paint(HDC dc, bool measure)
+enum { ROW_PLAIN, ROW_SUBMENU, ROW_CHECK, ROW_INFO };
+static void Row(int& y, const wchar_t* text, bool sel, bool enabled, int kind, const wchar_t* right, bool on)
 {
-    int y = 0; wchar_t b[200];
-    const COLORREF text = RGB(230, 232, 236), dim = RGB(141, 149, 163), acc = RGB(240, 165, 58);
-    bool open = g_open != 0, toast = GetTickCount() < g_toastUntil;
-    if (measure) {
-        int rows = 0;
-        if (open) rows = 2 + (g_page < 0 ? (int)g_pages.size() : std::min((int)g_pages[g_page].items.size(), VISIBLE_ROWS)) + (IsDiagPage() ? 6 : 0) + 1;
-        if (toast) rows += 1;
-        return rows * ROW;
+    const int h = P(38), w = g_cw, pad = P(14);
+    const COLORREF fg = sel ? RGB(12, 12, 14) : enabled ? RGB(245, 245, 245) : RGB(150, 150, 158), acc = RGB(255, 92, 168);
+    Fill(0, y, w, y + h, sel ? RGB(250, 250, 250) : RGB(0, 0, 0));
+    g_bands.push_back({ y, y + h, (BYTE)(sel ? 250 : kind == ROW_INFO ? 205 : 185) });
+    int rightEdge = w - pad;
+    if (kind == ROW_CHECK && enabled) {
+        int s = P(18), x = w - pad - s, t = y + (h - s) / 2, l = P(2) < 1 ? 1 : P(2);
+        if (on) {
+            Fill(x, t, x + s, t + s, sel ? RGB(12, 12, 14) : acc);
+            HPEN pen = CreatePen(PS_SOLID, l, RGB(255, 255, 255)); HGDIOBJ op = SelectObject(g_mem, pen);
+            POINT tick[3] = { { x + s * 22 / 100, t + s * 52 / 100 }, { x + s * 42 / 100, t + s * 72 / 100 }, { x + s * 78 / 100, t + s * 28 / 100 } };
+            Polyline(g_mem, tick, 3);
+            SelectObject(g_mem, op); DeleteObject(pen);
+        } else {
+            Fill(x, t, x + s, t + s, fg);
+            Fill(x + l, t + l, x + s - l, t + s - l, sel ? RGB(250, 250, 250) : RGB(0, 0, 0));
+        }
+        rightEdge = x - P(8);
+    } else if (kind == ROW_SUBMENU) right = L"›";
+    if (right && (enabled || kind == ROW_SUBMENU)) {
+        Text(g_fRow, right, pad, y, w - pad, y + h, sel ? fg : enabled && kind != ROW_SUBMENU ? acc : fg, DT_SINGLELINE | DT_VCENTER | DT_RIGHT);
+        SIZE sz; SelectObject(g_mem, g_fRow); GetTextExtentPoint32W(g_mem, right, (int)wcslen(right), &sz);
+        rightEdge = w - pad - sz.cx - P(8);
+    } else if (right) {                                      // a check row that is not available: say why
+        Text(g_fSmall, right, pad, y, w - pad, y + h, fg, DT_SINGLELINE | DT_VCENTER | DT_RIGHT);
+        SIZE sz; SelectObject(g_mem, g_fSmall); GetTextExtentPoint32W(g_mem, right, (int)wcslen(right), &sz);
+        rightEdge = w - pad - sz.cx - P(8);
     }
-    SetBkMode(dc, TRANSPARENT);
+    Text(g_fRow, text, pad, y, rightEdge, y + h, fg, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS);
+    y += h;
+}
+
+// Draws the menu and the notification into the canvas; returns the height used (0 = nothing to show).
+static int Render()
+{
+    bool open = g_open != 0, toast = GetTickCount() < g_toastUntil;
+    if (!open && !toast) return 0;
+    memset(g_px, 0, (size_t)g_cw * g_ch * 4); g_bands.clear();
+    const int w = g_cw, pad = P(14);
+    const COLORREF dim = RGB(170, 170, 178), acc = RGB(255, 92, 168);
+    int y = 0; wchar_t b[200];
     if (open) {
-        SelectObject(dc, g_fontBold);
-        Line(dc, y, L"NATIVE TRAINER VI", acc, false, L"ScriptHookVI");
-        SelectObject(dc, g_font);
-        int count = g_page < 0 ? 0 : (int)g_pages[g_page].items.size(), sel = g_sel;
+        // banner: violet at the top through pink to orange, like the game's logo
+        const int hb = P(98);
+        static const float stop[3][3] = { { 96, 44, 188 }, { 255, 70, 150 }, { 255, 168, 72 } };
+        for (int yy = 0; yy < hb; ++yy) for (int xx = 0; xx < w; ++xx) {
+            float t = (float)yy / (hb - 1) * 0.78f + (float)xx / (w - 1) * 0.22f; t *= 2.0f;
+            int i = t >= 1.0f ? 1 : 0; float f = t - i; if (f > 1.0f) f = 1.0f;
+            int r = (int)(stop[i][0] + (stop[i + 1][0] - stop[i][0]) * f), g = (int)(stop[i][1] + (stop[i + 1][1] - stop[i][1]) * f), bl = (int)(stop[i][2] + (stop[i + 1][2] - stop[i][2]) * f);
+            g_px[yy * w + xx] = (UINT32)(r << 16 | g << 8 | bl);
+        }
+        Text(g_fTitle, L"Native Trainer VI", P(3), P(3), w + P(3), hb - P(8) + P(3), RGB(70, 16, 96), DT_SINGLELINE | DT_VCENTER | DT_CENTER);
+        Text(g_fTitle, L"Native Trainer VI", 0, 0, w, hb - P(8), RGB(255, 255, 255), DT_SINGLELINE | DT_VCENTER | DT_CENTER);
+        swprintf(b, 200, L"ScriptHookVI %hs", shviVersion());
+        Text(g_fSmall, b, pad, hb - P(26), w - pad, hb - P(4), RGB(255, 240, 225), DT_SINGLELINE | DT_VCENTER | DT_RIGHT);
+        g_bands.push_back({ 0, hb, 255 }); y = hb;
+
+        // title bar: page name and position in the list
+        const int ht = P(36);
+        int count = g_page < 0 ? (int)g_pages.size() : (int)g_pages[g_page].items.size(), sel = g_sel;
+        Fill(0, y, w, y + ht, RGB(0, 0, 0)); g_bands.push_back({ y, y + ht, 245 });
+        std::wstring title = g_page < 0 ? T(S_MAIN_MENU) : T(g_pages[g_page].title);
+        CharUpperBuffW(&title[0], (DWORD)title.size());
+        swprintf(b, 200, L"%d / %d", sel + 1, count);
+        Text(g_fRow, b, pad, y, w - pad, y + ht, acc, DT_SINGLELINE | DT_VCENTER | DT_RIGHT);
+        Text(g_fRow, title.c_str(), pad, y, w - pad - P(80), y + ht, acc, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_END_ELLIPSIS);
+        y += ht;
+
         int top = count > VISIBLE_ROWS ? std::max(0, std::min(sel - VISIBLE_ROWS / 2, count - VISIBLE_ROWS)) : 0;
-        if (count > VISIBLE_ROWS) { swprintf(b, 200, L"%d / %d", sel + 1, count); Line(dc, y, T(g_pages[g_page].title), dim, false, b); }
-        else Line(dc, y, g_page < 0 ? T(S_MAIN_MENU) : T(g_pages[g_page].title), dim);
         if (g_page < 0) {
-            for (int i = 0; i < (int)g_pages.size(); ++i) Line(dc, y, T(g_pages[i].title), text, i == g_sel, L"›");
+            for (int i = 0; i < count; ++i) Row(y, T(g_pages[i].title), i == sel, true, ROW_SUBMENU, nullptr, false);
         } else {
             auto& items = g_pages[g_page].items;
-            for (int i = top; i < (int)items.size() && i < top + VISIBLE_ROWS; ++i) {
-                const wchar_t* right = !Mapped(items[i]) ? T(S_NOT_MAPPED) : items[i].toggle ? (*items[i].toggle ? T(S_ON) : T(S_OFF)) : nullptr;
-                Line(dc, y, Label(items[i]), Mapped(items[i]) ? text : dim, i == g_sel, right);
+            for (int i = top; i < count && i < top + VISIBLE_ROWS; ++i) {
+                const Item& it = items[i]; bool ok = Mapped(it);
+                if (!ok) Row(y, Label(it), i == sel, false, it.toggle ? ROW_CHECK : ROW_PLAIN, T(S_NOT_MAPPED), false);
+                else if (it.toggle) Row(y, Label(it), i == sel, true, ROW_CHECK, nullptr, *it.toggle);
+                else if (it.num) { swprintf(b, 200, L"‹ %.0f ›", *it.num); Row(y, Label(it), i == sel, true, ROW_PLAIN, b, false); }
+                else Row(y, Label(it), i == sel, true, ROW_PLAIN, nullptr, false);
             }
             if (IsDiagPage()) {
                 ShviStatus s = { sizeof(ShviStatus) }; shviGetStatus(&s);
                 int mapped = 0; for (auto& n : g_names) if (n.hash) ++mapped;
-                swprintf(b, 200, T(S_DIAG_VERSION), shviVersion(), s.ready ? T(S_CORE_READY) : T(S_CORE_WAITING)); Line(dc, y, b, dim);
-                swprintf(b, 200, T(S_DIAG_FOUND), s.natives); Line(dc, y, b, dim);
-                swprintf(b, 200, T(S_DIAG_SEEN), s.nativesSeen); Line(dc, y, b, dim);
-                swprintf(b, 200, T(S_DIAG_TICK), s.ticks, s.scriptThread); Line(dc, y, b, s.ticks ? RGB(88, 196, 138) : RGB(238, 107, 107));
-                swprintf(b, 200, T(S_DIAG_TICK_NATIVE), s.tickNative); Line(dc, y, b, dim);
-                swprintf(b, 200, T(S_DIAG_MAPPED), mapped, (int)(sizeof g_names / sizeof g_names[0])); Line(dc, y, b, dim);
+                swprintf(b, 200, T(S_DIAG_VERSION), shviVersion(), s.ready ? T(S_CORE_READY) : T(S_CORE_WAITING)); Row(y, b, false, false, ROW_INFO, nullptr, false);
+                swprintf(b, 200, T(S_DIAG_FOUND), s.natives); Row(y, b, false, false, ROW_INFO, nullptr, false);
+                swprintf(b, 200, T(S_DIAG_SEEN), s.nativesSeen); Row(y, b, false, false, ROW_INFO, nullptr, false);
+                swprintf(b, 200, T(S_DIAG_TICK), s.ticks, s.scriptThread); Row(y, b, false, s.ticks != 0, ROW_INFO, nullptr, false);
+                swprintf(b, 200, T(S_DIAG_TICK_NATIVE), s.tickNative); Row(y, b, false, false, ROW_INFO, nullptr, false);
+                swprintf(b, 200, T(S_DIAG_MAPPED), mapped, (int)(sizeof g_names / sizeof g_names[0])); Row(y, b, false, false, ROW_INFO, nullptr, false);
             }
         }
-        Line(dc, y, count > VISIBLE_ROWS ? T(S_HELP_LONG) : T(S_HELP), dim);
+        if (count > VISIBLE_ROWS) {                           // more rows above / below
+            const int hs = P(24), cx = w / 2, cy = y + hs / 2, a = P(5);
+            Fill(0, y, w, y + hs, RGB(0, 0, 0)); g_bands.push_back({ y, y + hs, 235 });
+            POINT up[3] = { { cx - P(12) - a, cy + a / 2 + 1 }, { cx - P(12) + a, cy + a / 2 + 1 }, { cx - P(12), cy - a / 2 - 1 } };
+            POINT dn[3] = { { cx + P(12) - a, cy - a / 2 - 1 }, { cx + P(12) + a, cy - a / 2 - 1 }, { cx + P(12), cy + a / 2 + 1 } };
+            Shape(up, 3, top > 0 ? RGB(255, 255, 255) : RGB(90, 90, 96));
+            Shape(dn, 3, top + VISIBLE_ROWS < count ? RGB(255, 255, 255) : RGB(90, 90, 96));
+            y += hs;
+        }
+        // key hints
+        const wchar_t* help = count > VISIBLE_ROWS ? T(S_HELP_LONG) : T(S_HELP);
+        int th = TextHeight(g_fSmall, help, w - 2 * pad), hh = th + P(16);
+        y += P(6);
+        Fill(0, y, w, y + hh, RGB(0, 0, 0)); Fill(0, y, w, y + P(2), acc); g_bands.push_back({ y, y + hh, 205 });
+        Text(g_fSmall, help, pad, y + P(9), w - pad, y + hh, dim, DT_WORDBREAK);
+        y += hh;
     }
-    if (toast) Line(dc, y, g_toast, acc);
+    if (toast) {
+        if (open) y += P(10);
+        int th = TextHeight(g_fRow, g_toast, w - 2 * pad - P(6)), hh = th + P(18);
+        Fill(0, y, w, y + hh, RGB(0, 0, 0)); Fill(0, y, P(5), y + hh, acc); g_bands.push_back({ y, y + hh, 220 });
+        Text(g_fRow, g_toast, pad + P(6), y + P(9), w - pad, y + hh, RGB(245, 245, 245), DT_WORDBREAK);
+        y += hh;
+    }
+    if (y > g_ch) y = g_ch;
+    // GDI leaves the alpha byte alone: give every band its opacity and premultiply, as the window needs it
+    GdiFlush();
+    for (const Band& bd : g_bands) {
+        for (int yy = bd.y0; yy < bd.y1 && yy < g_ch; ++yy) {
+            UINT32* p = g_px + (size_t)yy * w;
+            for (int xx = 0; xx < w; ++xx) {
+                UINT32 c = p[xx], a = bd.a;
+                UINT32 r = ((c >> 16) & 255) * a / 255, g = ((c >> 8) & 255) * a / 255, bl = (c & 255) * a / 255;
+                p[xx] = a << 24 | r << 16 | g << 8 | bl;
+            }
+        }
+    }
     return y;
 }
 
-static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l)
-{
-    if (m == WM_PAINT) {
-        PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps);
-        RECT c; GetClientRect(h, &c);
-        HDC mem = CreateCompatibleDC(dc); HBITMAP bmp = CreateCompatibleBitmap(dc, c.right, c.bottom); HGDIOBJ old = SelectObject(mem, bmp);
-        HBRUSH bg = CreateSolidBrush(RGB(20, 22, 26)); FillRect(mem, &c, bg); DeleteObject(bg);
-        Paint(mem, false);
-        BitBlt(dc, 0, 0, c.right, c.bottom, mem, 0, 0, SRCCOPY);
-        SelectObject(mem, old); DeleteObject(bmp); DeleteDC(mem);
-        EndPaint(h, &ps); return 0;
-    }
-    return DefWindowProcW(h, m, w, l);
-}
+static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) { return DefWindowProcW(h, m, w, l); }
 
 static bool Pressed(int vk, bool* was) { bool d = (GetAsyncKeyState(vk) & 0x8000) != 0; bool p = d && !*was; *was = d; return p; }
 // Like Pressed, but repeats while the key is held (for long lists).
@@ -512,17 +1070,19 @@ static bool Repeating(int vk, DWORD* since)
     return false;
 }
 
-
 static void HandleKeys()
 {
-    static bool k[16];
+    static bool k[20];
     bool toggle = Pressed(VK_F4, &k[0]);
-    static DWORD rep[4];
+    static DWORD rep[8];
     bool up = Repeating(VK_NUMPAD8, &rep[0]) | Repeating(VK_UP, &rep[1]);
     bool down = Repeating(VK_NUMPAD2, &rep[2]) | Repeating(VK_DOWN, &rep[3]);
+    bool left = Repeating(VK_NUMPAD4, &rep[4]) | Repeating(VK_LEFT, &rep[5]);
+    bool right = Repeating(VK_NUMPAD6, &rep[6]) | Repeating(VK_RIGHT, &rep[7]);
     bool pgUp = Pressed(VK_PRIOR, &k[9]) | Pressed(VK_NUMPAD9, &k[10]), pgDown = Pressed(VK_NEXT, &k[11]) | Pressed(VK_NUMPAD3, &k[12]);
     bool ok = Pressed(VK_NUMPAD5, &k[5]) | Pressed(VK_RETURN, &k[6]);
-    bool back = Pressed(VK_NUMPAD0, &k[7]) | Pressed(VK_BACK, &k[8]);
+    bool back = Pressed(VK_NUMPAD0, &k[7]) | Pressed(VK_BACK, &k[8]) | Pressed(VK_SUBTRACT, &k[13]);
+    if (Pressed(VK_MULTIPLY, &k[14]) && N("PLAYER_PED_ID") && N("GET_ENTITY_COORDS") && N("SET_ENTITY_COORDS")) t_fly = !t_fly;   // fly mode hotkey
     if (toggle) { g_open = !g_open; return; }
     if (!g_open) return;
     int count = g_page < 0 ? (int)g_pages.size() : (int)g_pages[g_page].items.size();
@@ -530,10 +1090,15 @@ static void HandleKeys()
     if (down) g_sel = (g_sel + 1) % count;
     if (pgUp) g_sel = std::max(0, (int)g_sel - VISIBLE_ROWS);
     if (pgDown) g_sel = std::min(count - 1, (int)g_sel + VISIBLE_ROWS);
-    if (back) { if (g_page < 0) g_open = 0; else { g_sel = g_page; g_page = -1; } }
+    if (back) { if (g_page < 0) g_open = 0; else { g_sel = g_page; g_page = -1; } return; }
+    if (g_page >= 0 && (left || right)) {
+        Item& it = g_pages[g_page].items[g_sel];
+        if (it.num) *it.num = std::max(it.lo, std::min(it.hi, *it.num + (right ? it.step : -it.step)));
+    }
     if (ok) {
         if (g_page < 0) { g_page = g_sel; g_sel = 0; return; }
         Item& it = g_pages[g_page].items[g_sel];
+        if (it.num) return;
         if (!Mapped(it)) { Toast(T(S_T_NOT_MAPPED)); return; }
         ShviStatus s = { sizeof(ShviStatus) }; shviGetStatus(&s);
         if (!s.ticks && it.action != ACT_RELOAD_NATIVES) { Toast(T(S_T_NO_TICK)); return; }
@@ -548,27 +1113,33 @@ static DWORD WINAPI OverlayThread(void*)
     WNDCLASSW wc = {}; wc.lpfnWndProc = WndProc; wc.hInstance = g_mod; wc.lpszClassName = L"NativeTrainerVIOverlay";
     RegisterClassW(&wc);
     g_wnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
-        wc.lpszClassName, L"", WS_POPUP, 0, 0, W, ROW, nullptr, nullptr, g_mod, nullptr);
-    SetLayeredWindowAttributes(g_wnd, 0, 235, LWA_ALPHA);
-    g_font = CreateFontW(-15, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
-    g_fontBold = CreateFontW(-15, 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
+        wc.lpszClassName, L"", WS_POPUP, 0, 0, MENU_W, 10, nullptr, nullptr, g_mod, nullptr);
     LoadNatives();
     Toast(T(S_T_LOADED), 12000);
-    bool shown = false; DWORD lastPaint = 0;
+    bool shown = false; DWORD lastDraw = 0;
     for (;;) {
         MSG msg; while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageW(&msg); }
-        Sleep(15);
+        Sleep(10);
         DWORD pid = 0; GetWindowThreadProcessId(GetForegroundWindow(), &pid);
         bool focus = pid == GetCurrentProcessId();
+        g_focus = focus;
         if (focus) HandleKeys();
-        HWND game = nullptr; EnumWindows(FindGameWnd, (LPARAM)&game);
-        int h = Paint(nullptr, true);
-        bool want = focus && game && h > 0;
-        if (want) {
-            POINT p = { 40, 90 }; ClientToScreen(game, &p);
-            SetWindowPos(g_wnd, HWND_TOPMOST, p.x, p.y, W, h, SWP_NOACTIVATE | (shown ? 0 : SWP_SHOWWINDOW));
-            shown = true;
-            if (GetTickCount() - lastPaint > 80) { InvalidateRect(g_wnd, nullptr, FALSE); lastPaint = GetTickCount(); }
+        if (GetTickCount() - lastDraw < 30) continue;
+        lastDraw = GetTickCount();
+        HWND game = nullptr; if (focus) EnumWindows(FindGameWnd, (LPARAM)&game);
+        int h = 0;
+        if (game) {
+            RECT gc; GetClientRect(game, &gc);
+            SetScale(std::max(0.75f, std::min(2.5f, gc.bottom / 1080.0f)));
+            if (g_px) h = Render();
+        }
+        if (h > 0) {
+            POINT at = { P(48), P(48) }, src = { 0, 0 }; ClientToScreen(game, &at);
+            SIZE size = { g_cw, h };
+            BLENDFUNCTION bf = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
+            UpdateLayeredWindow(g_wnd, nullptr, &at, &size, g_mem, &src, 0, &bf, ULW_ALPHA);
+            if (!shown) { ShowWindow(g_wnd, SW_SHOWNOACTIVATE); shown = true; }
+            SetWindowPos(g_wnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
         } else if (shown) { ShowWindow(g_wnd, SW_HIDE); shown = false; }
     }
 }
@@ -580,6 +1151,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID)
         SetLanguage(shviLanguage());
         BuildPlacesPage();
         BuildWeaponsPage();
+        BuildModelPage();
         BuildVehiclePage();                                    // after SetLanguage: labels carry translated suffixes
         GetModuleFileNameW(inst, g_dir, MAX_PATH);
         wchar_t* slash = wcsrchr(g_dir, L'\\'); if (slash) *slash = 0;
