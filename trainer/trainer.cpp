@@ -19,7 +19,6 @@
 #include "vehicles.h"
 #include "locations.h"
 #include "weapons.h"
-#include "peds.h"
 
 static HMODULE g_mod;
 static wchar_t g_dir[MAX_PATH];
@@ -86,7 +85,9 @@ static std::vector<Page> g_pages = {
         { S_TIME_12, ACT_SET_TIME, nullptr, { "GET_CLOCK_HOURS", "GET_CLOCK_MINUTES" }, 12 },
         { S_TIME_18, ACT_SET_TIME, nullptr, { "GET_CLOCK_HOURS", "GET_CLOCK_MINUTES" }, 18 } } },
     { S_PAGE_WEAPONS, {} },                                    // filled by BuildWeaponsPage
-    { S_PAGE_MODEL, {} },                                      // filled by BuildModelPage
+    { S_PAGE_MODEL, {} },                                      // these three: BuildModelPage, then PublishPedDefs
+    { S_PAGE_MODEL_PEOPLE, {} },
+    { S_PAGE_MODEL_ANIMALS, {} },
     { S_PAGE_VEHICLE, {} },                                    // filled by BuildVehiclePage
     { S_PAGE_RECORD, {
         { S_MARK1, ACT_MARK1, nullptr, {} },
@@ -147,16 +148,121 @@ static void BuildWeaponsPage()
         for (int i = 0; i < n; ++i) p.items.push_back({ S_PAGE_WEAPONS, ACT_GIVE_WEAPON, nullptr, { "PLAYER_PED_ID" }, i, g_weaponLabels[i].c_str() });
     }
 }
-static std::vector<std::wstring> g_pedLabels;
-static void BuildModelPage()
+// ---- ped definitions. Scripts name a ped by a 32-bit "definition" hash; the game keeps them in a registry
+// (global 9e2ff18: group count, groups of 16 control bytes + 16 entries of 0x130 bytes; an entry is the hash,
+// then at +8 the value: +0 model key, +0x4c tag count, +0x50 tag hashes). The hash is joaat of a short name
+// ("lucia", "policemale"); only some names are known, so the rest is listed by its tags and its hash.
+// The registry is read once from the script thread and handed to the menu thread (PublishPedDefs).
+struct PedDef { UINT32 hash; int group; std::wstring label; };            // group: 0 named, 1 people, 2 animals
+static std::vector<PedDef> g_pedDefs;                                     // fixed once g_pedDefsState is 1
+static volatile LONG g_pedDefsState;                                      // 0 not read, 1 read, 2 in the menu, -1 not readable
+static const struct { const char* name; const wchar_t* shown; } kPedNames[] = {
+    { "jason", L"Jason" }, { "lucia", L"Lucia" }, { "ali", L"Ali" }, { "andres", L"Andres" }, { "andresdeleon", L"Andres De Leon" },
+    { "baelux", L"Bae-Luxe" }, { "bbt", L"BBT" }, { "boobieike", L"Boobie Ike" }, { "brian", L"Brian" }, { "donnie", L"Donnie" },
+    { "drequan", L"Dre'Quan" }, { "dunk", L"Dunk" }, { "dwnply", L"Dwnply" }, { "felipe", L"Felipe" }, { "franciscodelgado", L"Francisco Delgado" },
+    { "handler", L"Handler" }, { "hitman", L"Hitman" }, { "isabella", L"Isabella" }, { "kai", L"Kai" }, { "kat", L"Kat" }, { "kenton", L"Kenton" },
+    { "leo", L"Leo" }, { "manuel", L"Manuel" }, { "mattia", L"Mattia" }, { "mistermangrove", L"Mister Mangrove" }, { "monty", L"Monty" },
+    { "pilotpete", L"Pilot Pete" }, { "randy", L"Randy" }, { "raul", L"Raul" }, { "ray", L"Ray" }, { "roxyrashad", L"Roxy Rashad" }, { "sap", L"Sap" },
+    { "tim", L"Tim" }, { "valentina", L"Valentina" }, { "vicki", L"Vicki" }, { "wyman", L"Wyman" }, { "yvonne", L"Yvonne" },
+    { "policemale", L"Police (male)" }, { "policefemale", L"Police (female)" }, { "coastguardmale", L"Coast guard (male)" }, { "coastguardfemale", L"Coast guard (female)" },
+    { "activewearmale", L"Activewear (male)" }, { "activewearfemale", L"Activewear (female)" }, { "trailerparkmale", L"Trailer park (male)" },
+    { "trailerparkfemale", L"Trailer park (female)" }, { "urbanredneckmale", L"Urban redneck (male)" }, { "urbanredneckfemale", L"Urban redneck (female)" },
+    { "vicecityphonymale", L"Vice City phony (male)" },
+};
+static const char* const kPedTags[] = {
+    "male", "female", "animal", "police", "activewear", "airboat", "bank", "barber", "basic", "beach", "capri", "casual", "city", "coastguard",
+    "construction", "criminal", "cuban", "deli", "deprecated", "dispatch", "dj", "driver", "feral", "finalchapter", "fire", "fishing", "general",
+    "golfcourse", "guard", "guardiabrothers", "host", "keylento", "kingfishers", "koltandassociates", "legendary", "lifeguard", "local", "longarm",
+    "melee", "military", "nightclub", "party", "patriot", "pistol", "player", "prison", "rare", "rifle", "rock", "san4san", "shootingrange",
+    "shotgun", "sniper", "snowbird", "swimwear", "tactical", "tollbooth", "trailerpark", "urbanredneck", "vicecityphony", "worker",
+};
+struct RawPedDef { UINT32 hash; UINT32 tagCount; UINT32 tags[8]; };
+static const int RAW_PED_MAX = 16384;
+static RawPedDef g_rawPeds[RAW_PED_MAX];
+static int ReadPedRegistryGuarded(UINT8* base)                             // memory reads only
 {
-    const int humans = (int)(sizeof g_pedModelsHuman / sizeof g_pedModelsHuman[0]), animals = (int)(sizeof g_pedModelsAnimal / sizeof g_pedModelsAnimal[0]);
-    g_pedLabels.reserve(humans + animals);
-    for (int i = 0; i < humans + animals; ++i) { std::string s = i < humans ? g_pedModelsHuman[i] : g_pedModelsAnimal[i - humans]; g_pedLabels.push_back(std::wstring(s.begin(), s.end())); }
-    for (auto& p : g_pages) if (p.title == S_PAGE_MODEL) {
-        p.items.push_back({ S_MODEL_BACK, ACT_PED, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "SET_ENTITY_COORDS" }, -1 });
-        for (int i = 0; i < humans + animals; ++i)
-            p.items.push_back({ S_PAGE_MODEL, ACT_PED, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING" }, i, g_pedLabels[i].c_str() });
+    int n = 0;
+    __try {
+        UINT8* reg = *(UINT8**)(base + 0x9e2ff18);
+        if (!reg) return -1;
+        UINT32 groupCount = *(UINT32*)reg; UINT8* groups = *(UINT8**)(reg + 8);
+        if (!groups || !groupCount || groupCount > 4096 || (groupCount & (groupCount - 1))) return -2;
+        for (UINT32 g = 0; g < groupCount && n < RAW_PED_MAX; ++g) {
+            UINT8* grp = groups + (size_t)g * 0x1310;
+            for (int i = 0; i < 16 && n < RAW_PED_MAX; ++i) {
+                if (grp[i] & 0x80) continue;                                // empty slot
+                UINT8* e = grp + 0x10 + i * 0x130;
+                RawPedDef& r = g_rawPeds[n];
+                r.hash = *(UINT32*)e; r.tagCount = 0;
+                if (!r.hash || !*(UINT64*)(e + 8)) continue;                // no model key: nothing to make
+                UINT32 tc = *(UINT32*)(e + 8 + 0x4c); UINT32* tp = *(UINT32**)(e + 8 + 0x50);
+                if (tp && tc && tc < 64) { r.tagCount = tc < 8 ? tc : 8; memcpy(r.tags, tp, r.tagCount * 4); }
+                ++n;
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return -3; }
+    return n;
+}
+static bool PedSupported(UINT8* base);
+static UINT32 Joaat(const char* s);
+static void ReadPedDefs()                                                  // script thread, once the game runs scripts
+{
+    if (g_pedDefsState) return;
+    ShviStatus st = { sizeof(ShviStatus) }; shviGetStatus(&st);
+    UINT8* base = (UINT8*)st.gameBase;
+    int n = PedSupported(base) ? ReadPedRegistryGuarded(base) : -100;
+    char line[100]; sprintf(line, "player model: %d ped definitions read", n); shviLog(line);
+    if (n <= 0) { InterlockedExchange(&g_pedDefsState, -1); return; }
+    const int nameCount = (int)(sizeof kPedNames / sizeof kPedNames[0]), tagCount = (int)(sizeof kPedTags / sizeof kPedTags[0]);
+    std::vector<UINT32> nameHash(nameCount), tagHash(tagCount);
+    for (int i = 0; i < nameCount; ++i) nameHash[i] = Joaat(kPedNames[i].name);
+    for (int i = 0; i < tagCount; ++i) tagHash[i] = Joaat(kPedTags[i]);
+    g_pedDefs.reserve(n);
+    for (int k = 0; k < n; ++k) {
+        const RawPedDef& r = g_rawPeds[k];
+        PedDef d; d.hash = r.hash; d.group = 1;
+        int named = -1; for (int i = 0; i < nameCount; ++i) if (nameHash[i] == r.hash) named = i;
+        std::wstring kind, tags;
+        for (UINT32 t = 0; t < r.tagCount; ++t)
+            for (int i = 0; i < tagCount; ++i) if (tagHash[i] == r.tags[t]) {
+                if (i == 2) d.group = 2;
+                std::string a = kPedTags[i]; std::wstring w(a.begin(), a.end());
+                if (i < 3) { if (kind.empty()) { w[0] -= 32; kind = w; } }
+                else { if (!tags.empty()) tags += L", "; tags += w; }
+            }
+        wchar_t id[16]; swprintf(id, 16, L"%08X", r.hash);
+        if (named >= 0) { d.group = 0; d.label = kPedNames[named].shown; }
+        else {
+            d.label = kind.empty() ? L"?" : kind;
+            if (!tags.empty()) d.label += L" · " + tags;
+            d.label += L" · "; d.label += id;
+        }
+        g_pedDefs.push_back(d);
+    }
+    std::stable_sort(g_pedDefs.begin(), g_pedDefs.end(), [](const PedDef& a, const PedDef& b) { return a.group != b.group ? a.group < b.group : a.label < b.label; });
+    InterlockedExchange(&g_pedDefsState, 1);
+}
+static void BuildModelPage()                                               // at load: only what needs no game data
+{
+    for (auto& p : g_pages) {
+        if (p.title == S_PAGE_MODEL) p.items.push_back({ S_MODEL_BACK, ACT_PED, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "SET_ENTITY_COORDS" }, -1 });
+        if (p.title == S_PAGE_MODEL_PEOPLE || p.title == S_PAGE_MODEL_ANIMALS) p.items.push_back({ S_MODEL_LOADING, ACT_NONE, nullptr, {} });
+    }
+}
+static void PublishPedDefs()                                               // menu thread: put the list that was read into the pages
+{
+    if (InterlockedCompareExchange(&g_pedDefsState, 2, 1) != 1) return;
+    for (size_t pi = 0; pi < g_pages.size(); ++pi) {
+        Page& p = g_pages[pi];
+        int group = p.title == S_PAGE_MODEL ? 0 : p.title == S_PAGE_MODEL_PEOPLE ? 1 : p.title == S_PAGE_MODEL_ANIMALS ? 2 : -1;
+        if (group < 0) continue;
+        std::vector<Item> items;
+        if (group == 0) items.push_back(p.items[0]);
+        for (int i = 0; i < (int)g_pedDefs.size(); ++i) if (g_pedDefs[i].group == group)
+            items.push_back({ p.title, ACT_PED, nullptr, { "PLAYER_PED_ID", "GET_ENTITY_COORDS", "GET_ENTITY_HEADING" }, i, g_pedDefs[i].label.c_str() });
+        if (items.empty()) continue;
+        if (g_page == (LONG)pi) g_sel = 0;
+        p.items.swap(items);
     }
 }
 // Fixed points first, then the named places (resolved by the game when one is picked).
@@ -440,8 +546,6 @@ static int RequestPed(UINT32 defHash, float x, float y, float z, float headingRa
     lockLeave(nativeLock);
     return result;
 }
-static const int HUMAN_COUNT = (int)(sizeof g_pedModelsHuman / sizeof g_pedModelsHuman[0]), ANIMAL_COUNT = (int)(sizeof g_pedModelsAnimal / sizeof g_pedModelsAnimal[0]);
-static const char* PedName(int i) { return i < HUMAN_COUNT ? g_pedModelsHuman[i] : g_pedModelsAnimal[i - HUMAN_COUNT]; }
 static bool SwitchTo(Entity ped) { return shviNativeExists(kChangePlayerPed) && invoke<int>(kChangePlayerPed, 0, ped, 0, 1, 1) & 0xFF; }
 static void DeletePed(Entity* e)
 {
@@ -471,12 +575,11 @@ static void ModelTick(Entity ped)
         Entity made = g_pedMade.ref, old = g_tempPed;
         if (!g_swapped) g_ownPed = ped;
         bool ok = SwitchTo(made);
-        char line[160]; sprintf(line, "player model: switch to %s -> %d", PedName(g_pedIndex), ok); shviLog(line);
+        char line[160]; sprintf(line, "player model: switch to %08X -> %d", g_pedDefs[g_pedIndex].hash, ok); shviLog(line);
         if (ok) {
             g_swapped = true; g_tempPed = made;
             DeletePed(&old);                                // the model played before this one
-            std::string n = PedName(g_pedIndex); std::wstring w(n.begin(), n.end());
-            swprintf(b, 200, T(S_T_MODEL_ON), w.c_str()); Toast(b, 12000);
+            swprintf(b, 200, T(S_T_MODEL_ON), g_pedDefs[g_pedIndex].label.c_str()); Toast(b, 12000);
         } else { DeletePed(&made); Toast(T(S_T_MODEL_FAIL), 6000); }
     }
     if (g_swapped) {
@@ -583,15 +686,15 @@ static void DoAction(int a, int arg = 0)
         break; }
     case ACT_PED: {
         if (arg < 0) { BackToOwnPed(true); break; }
-        if (g_pedMade.state) break;                            // one at a time
+        if (g_pedMade.state || arg >= (int)g_pedDefs.size()) break;   // one at a time
         if (!shviNativeExists(kChangePlayerPed)) { Toast(T(S_T_NOT_MAPPED)); break; }
         Vector3 v = Coords(ped);
         float h = invoke<float>(N("GET_ENTITY_HEADING"), ped) * 3.14159265f / 180.0f;
         g_pedIndex = arg;
-        int req = RequestPed(Joaat(PedName(arg)), v.x - sinf(h) * 1.5f, v.y + cosf(h) * 1.5f, v.z, h);
-        char line[200]; sprintf(line, "player model: request %s -> %d", PedName(arg), req); shviLog(line);
+        int req = RequestPed(g_pedDefs[arg].hash, v.x - sinf(h) * 1.5f, v.y + cosf(h) * 1.5f, v.z, h);
+        char line[200]; sprintf(line, "player model: request %08X -> %d", g_pedDefs[arg].hash, req); shviLog(line);
         if (req == -100) Toast(T(S_T_UNKNOWN_BUILD));
-        else if (req < 0) { swprintf(b, 160, T(S_T_MODEL_NO), g_pedLabels[arg].c_str(), -req); Toast(b, 6000); }
+        else if (req < 0) { swprintf(b, 160, T(S_T_MODEL_NO), g_pedDefs[arg].label.c_str(), -req); Toast(b, 6000); }
         break; }
     case ACT_SET_TIME: {
         invokeVoid(0x88FE2CC95483DAE3ull, arg, 0, 0);                                                   // SET_CLOCK_TIME(hour, minute, second)
@@ -829,6 +932,7 @@ static void ScriptMain()
         float dt = (float)((nowT.QuadPart - prev.QuadPart) / (double)freq.QuadPart); prev = nowT;
         if (dt > 0.1f) dt = 0.1f;
         int a = InterlockedExchange(&g_pending, 0);
+        if (!g_pedDefsState && N("PLAYER_PED_ID") && Player().valid()) ReadPedDefs();
         if (a) DoAction(a, g_pendingArg);
         if ((t_fly || g_flying || t_tpGun || t_vehGun || g_pedMade.state || g_swapped || g_probe || ArrivalsWaiting()) && N("PLAYER_PED_ID") && N("GET_ENTITY_COORDS") && N("SET_ENTITY_COORDS")) {
             Entity ped = Player();
@@ -1123,6 +1227,7 @@ static DWORD WINAPI OverlayThread(void*)
         DWORD pid = 0; GetWindowThreadProcessId(GetForegroundWindow(), &pid);
         bool focus = pid == GetCurrentProcessId();
         g_focus = focus;
+        PublishPedDefs();
         if (focus) HandleKeys();
         if (GetTickCount() - lastDraw < 30) continue;
         lastDraw = GetTickCount();

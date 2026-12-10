@@ -42,7 +42,9 @@ This is an early, community-made project. Please read this before you install it
 | Wanted level: read, clear, "never wanted" | Working. Raising the level (+1 star, 5 stars) is **experimental**. |
 | Game clock | Working: read the time, and set it to 00:00 / 06:00 / 12:00 / 18:00. |
 | Vehicle spawn | Working (confirmed in game). The *Spawn vehicle* page lists all 319 vehicle variants of title build 930.048.020 and puts the chosen one 6 m in front of you. It uses the game's internal create request at fixed addresses that are only valid for this build: they are checked first, and on any other build nothing is requested. |
-| Invincibility | Not available yet (its native has not been identified). |
+| Invincibility, infinite stamina and breath, infinite armour, infinite ammo | Working. Armour can only be kept full while an armour garment is worn. Infinite ammo keeps the carried ammo topped up (not the magazine), and that ammo is part of your inventory, so it ends up in the save. |
+| Free move (fly mode), teleport gun, vehicle gun | Working. The guns react to the mouse (hold right button, click left); a gamepad does not trigger them. |
+| Player model | **Experimental, not confirmed in game yet.** The list is read from the game's own ped definitions; only some have a name, the rest are shown by their tags and id. While another model is played the game does not know which story character is active: go back to your own character before saving or starting a mission. |
 | Giving weapons | **Working up to the game's carry limit** (confirmed in game). The *Give weapon* page lists 95 weapons. The game's own carry rules still apply (for example only two long guns): a weapon for a full slot is refused, and no way around that is known yet. Like vehicle spawn it uses internal game functions at fixed addresses that are checked first and work only on title build 930.048.020. |
 | Script globals (`getGlobalPtr`) | Not available; returns `nullptr`. |
 
@@ -114,12 +116,24 @@ Every mod lives in **its own folder** under `mods`:
 
 ## The trainer (NativeTrainerVI)
 
+<p align="center">
+  <img src="docs/images/menu-main.png" width="250" alt="NativeTrainerVI: main menu">
+  <img src="docs/images/menu-player.png" width="250" alt="NativeTrainerVI: player page">
+  <img src="docs/images/menu-vehicles.png" width="250" alt="NativeTrainerVI: vehicle list">
+</p>
+<p align="center">
+  <img src="docs/images/menu-movement.png" width="250" alt="NativeTrainerVI: movement page">
+  <img src="docs/images/menu-weapons.png" width="250" alt="NativeTrainerVI: weapon list">
+</p>
+
 | Key | Action |
 | --- | --- |
 | `F4` | open / close the menu |
 | `Num8` / `Num2` or `↑` / `↓` | move |
 | `Num5` or `Enter` | select |
-| `Num0` or `Backspace` | back |
+| `Num-`, `Num0` or `Backspace` | back |
+| `Num4` / `Num6` or `←` / `→` | change a value (fly speed) |
+| `Num*` | fly mode on / off |
 | `PgUp` / `PgDn` | page up / down in long lists (hold `↑` / `↓` to scroll) |
 
 Pages: **Player** (health info, refill health, keep health full, invincibility), **Wanted level** (show,
@@ -127,6 +141,15 @@ clear, never wanted, +1 star, 5 stars), **Teleport** (show / save / load positio
 **World** (show game time, set it to 00/06/12/18 h), **Spawn vehicle** (319 vehicles, scrolling list), **Give weapon** (95 weapons), **Record** (numbered markers 1–10 for finding natives,
 see the [developer guide](docs/DEVELOPING.md#discovering-new-natives)) and **Diagnostics** (core status,
 reload native mappings).
+
+New in 0.9: **Movement** (free move / fly mode: `W` `A` `S` `D` along the camera, `Space` up, `Ctrl` down,
+`Shift` fast, `Alt` slow; it also flies the vehicle you sit in), **Player** gained infinite stamina and breath,
+infinite armour and infinite ammo, **Give weapon** starts with the *teleport gun* (aim, click: you are
+taken to the point you aim at) and the *vehicle gun* (shoots the vehicle you spawned last), **Spawn vehicle**
+can seat you in the new vehicle, and **Player model** (experimental) lets you play as another ped.
+
+The pictures above are made without the game by `tools\preview` (a stand-in window and a stand-in
+`ScriptHookVI.dll`), so the menu can be checked and photographed in any of its languages.
 
 An item whose natives are not known yet is shown as *not mapped* and does nothing. The menu is drawn in a
 small click-through window over the game; it is shown only while the game window has focus.
@@ -201,7 +224,7 @@ sdk/main.h    the mod SDK header
 trainer/      NativeTrainerVI (lang.h holds all its texts)
 examples/     HelloVI, a minimal example mod
 test/         stand-in game and offline scanner test
-tools/        packaging script
+tools/        packaging script, menu preview (tools/preview: the trainer menu without the game)
 docs/         translated READMEs, developer guide, release notes
 ```
 

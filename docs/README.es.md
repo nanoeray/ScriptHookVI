@@ -44,7 +44,9 @@ Este es un proyecto temprano hecho por la comunidad. Léelo antes de instalarlo.
 | Nivel de búsqueda: leer, borrar, "nunca buscado" | Funciona. Subir el nivel (+1 estrella, 5 estrellas) es **experimental**. |
 | Reloj del juego | Funciona: leer la hora y ponerla a las 00:00 / 06:00 / 12:00 / 18:00. |
 | Generar vehículos | Funciona (confirmado en el juego). La página *Generar vehículo* lista las 319 variantes de vehículos de la build del título 930.048.020 y pone la elegida 6 m delante de ti. Usa la petición interna de creación del juego en direcciones fijas válidas solo para esta build: se comprueban primero y en cualquier otra build no se pide nada. |
-| Invencibilidad | Aún no disponible (su native no se ha identificado). |
+| Invencibilidad, resistencia y aire infinitos, blindaje infinito, munición infinita | Funciona. El blindaje solo puede mantenerse lleno mientras se lleva un chaleco. La munición infinita rellena la munición que llevas (no el cargador); forma parte del inventario, así que acaba en la partida guardada. |
+| Movimiento libre (modo vuelo), arma de teletransporte, arma de vehículos | Funciona. Las armas responden al ratón (mantén el botón derecho, clic izquierdo); un mando no las activa. |
+| Modelo del jugador | **Experimental, aún no confirmado en el juego.** La lista se lee de las definiciones de peds del propio juego; solo algunas tienen nombre, el resto se muestra por sus etiquetas y su identificador. Mientras juegas con otro modelo el juego no sabe qué personaje de la historia está activo: vuelve a tu personaje antes de guardar o empezar una misión. |
 | Dar armas | **Funciona hasta el límite de carga del juego** (confirmado en el juego). La página *Dar arma* lista 95 armas. Las reglas de carga del propio juego siguen aplicándose (por ejemplo, solo dos armas largas): un arma para una ranura ocupada se rechaza y todavía no se conoce forma de evitarlo. Igual que la generación de vehículos, usa funciones internas del juego en direcciones fijas que se comprueban antes y solo funcionan en la build del título 930.048.020. |
 | Variables globales de script (`getGlobalPtr`) | No disponible; devuelve `nullptr`. |
 
@@ -115,12 +117,24 @@ Cada mod vive en **su propia carpeta** dentro de `mods`:
 
 ## El trainer (NativeTrainerVI)
 
+<p align="center">
+  <img src="images/menu-main.png" width="250" alt="NativeTrainerVI: main menu">
+  <img src="images/menu-player.png" width="250" alt="NativeTrainerVI: player page">
+  <img src="images/menu-vehicles.png" width="250" alt="NativeTrainerVI: vehicle list">
+</p>
+<p align="center">
+  <img src="images/menu-movement.png" width="250" alt="NativeTrainerVI: movement page">
+  <img src="images/menu-weapons.png" width="250" alt="NativeTrainerVI: weapon list">
+</p>
+
 | Tecla | Acción |
 | --- | --- |
 | `F4` | abrir / cerrar el menú |
 | `Num8` / `Num2` o `↑` / `↓` | moverse |
 | `Num5` o `Enter` | elegir |
-| `Num0` o `Backspace` | atrás |
+| `Num-`, `Num0` o `Backspace` | atrás |
+| `Num4` / `Num6` o `←` / `→` | cambiar un valor (velocidad de vuelo) |
+| `Num*` | modo vuelo sí / no |
 | `PgUp` / `PgDn` | página arriba / abajo en listas largas (mantén `↑` / `↓` para desplazarte) |
 
 Páginas: **Jugador** (mostrar salud, recargar salud, mantener la salud al máximo, invencibilidad), **Nivel de búsqueda** (mostrar,
@@ -128,6 +142,15 @@ borrar, nunca buscado, +1 estrella, 5 estrellas), **Teletransporte** (mostrar / 
 **Mundo** (mostrar la hora del juego, ponerla a las 00/06/12/18 h), **Generar vehículo** (319 vehículos, lista desplazable), **Dar arma** (95 armas), **Registro** (marcadores numerados del 1 al 10 para encontrar natives,
 consulta la [guía para desarrolladores](DEVELOPING.md#discovering-new-natives)) y **Diagnóstico** (estado del núcleo,
 recargar asignaciones de natives).
+
+Novedades de 0.9: **Movimiento** (movimiento libre / modo vuelo: `W` `A` `S` `D` según la cámara, `Space` arriba,
+`Ctrl` abajo, `Shift` rápido, `Alt` lento; también hace volar el vehículo en el que vas), **Jugador** añade
+resistencia y aire infinitos, blindaje infinito y munición infinita, **Dar arma** empieza con el *arma de
+teletransporte* (apunta, clic: vas al punto al que apuntas) y el *arma de vehículos* (dispara el último
+vehículo que generaste), **Generar vehículo** puede sentarte en el vehículo nuevo y **Modelo del jugador**
+(experimental) te deja jugar como otro ped.
+
+Las imágenes de arriba se hacen sin el juego con `tools\preview` (una ventana y una `ScriptHookVI.dll` de sustitución).
 
 Una opción cuyos natives aún no se conocen aparece como *sin asignar* y no hace nada. El menú se dibuja en una
 pequeña ventana transparente a los clics sobre el juego; solo se muestra mientras la ventana del juego tiene el foco.

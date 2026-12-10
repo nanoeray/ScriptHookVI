@@ -44,7 +44,9 @@ Dies ist ein frühes Projekt aus der Community. Bitte lies diesen Abschnitt, bev
 | Fahndungslevel: lesen, löschen, „nie gesucht“ | Funktioniert. Das Erhöhen des Levels (+1 Stern, 5 Sterne) ist **experimentell**. |
 | Spieluhr | Funktioniert: Uhrzeit lesen und auf 00:00 / 06:00 / 12:00 / 18:00 stellen. |
 | Fahrzeug spawnen | Funktioniert (im Spiel bestätigt). Die Seite *Fahrzeug rufen* listet alle 319 Fahrzeugvarianten von Title-Build 930.048.020 und setzt das gewählte 6 m vor dich. Sie nutzt die interne Erstellungsanfrage des Spiels an festen Adressen, die nur für diesen Build gelten: Sie werden zuerst geprüft, bei jedem anderen Build wird nichts angefordert. |
-| Unverwundbarkeit | Noch nicht verfügbar (die zugehörige Native ist noch nicht identifiziert). |
+| Unverwundbarkeit, unendliche Ausdauer und Atem, unendliche Panzerung, unendliche Munition | Funktioniert. Panzerung kann nur voll gehalten werden, solange eine Schutzweste getragen wird. Unendliche Munition füllt die mitgeführte Munition auf (nicht das Magazin); sie gehört zum Inventar und landet daher im Spielstand. |
+| Freie Bewegung (Flugmodus), Teleport-Waffe, Fahrzeug-Waffe | Funktioniert. Die Waffen reagieren auf die Maus (rechte Taste halten, links klicken); ein Gamepad löst sie nicht aus. |
+| Spielermodell | **Experimentell, im Spiel noch nicht bestätigt.** Die Liste wird aus den Ped-Definitionen des Spiels gelesen; nur einige haben einen Namen, der Rest wird mit Tags und Kennung angezeigt. Solange ein anderes Modell gespielt wird, weiß das Spiel nicht, welche Story-Figur aktiv ist: wechsle vor dem Speichern oder einer Mission zurück zu deiner Figur. |
 | Waffen geben | **Funktioniert bis zum Tragelimit des Spiels** (im Spiel bestätigt). Die Seite *Waffe geben* listet 95 Waffen. Die Trageregeln des Spiels gelten weiterhin (zum Beispiel nur zwei Langwaffen): eine Waffe für einen belegten Platz wird abgelehnt, ein Weg daran vorbei ist noch nicht bekannt. Wie das Fahrzeug-Spawnen nutzt es interne Spielfunktionen an festen Adressen, die zuerst geprüft werden und nur mit Title-Build 930.048.020 funktionieren. |
 | Script-Globals (`getGlobalPtr`) | Nicht verfügbar; gibt `nullptr` zurück. |
 
@@ -117,12 +119,24 @@ Jede Mod liegt in **ihrem eigenen Ordner** unter `mods`:
 
 ## Der Trainer (NativeTrainerVI)
 
+<p align="center">
+  <img src="images/menu-main.png" width="250" alt="NativeTrainerVI: main menu">
+  <img src="images/menu-player.png" width="250" alt="NativeTrainerVI: player page">
+  <img src="images/menu-vehicles.png" width="250" alt="NativeTrainerVI: vehicle list">
+</p>
+<p align="center">
+  <img src="images/menu-movement.png" width="250" alt="NativeTrainerVI: movement page">
+  <img src="images/menu-weapons.png" width="250" alt="NativeTrainerVI: weapon list">
+</p>
+
 | Taste | Aktion |
 | --- | --- |
 | `F4` | Menü öffnen / schließen |
 | `Num8` / `Num2` oder `↑` / `↓` | bewegen |
 | `Num5` oder `Enter` | auswählen |
-| `Num0` oder `Backspace` | zurück |
+| `Num-`, `Num0` oder `Backspace` | zurück |
+| `Num4` / `Num6` oder `←` / `→` | Wert ändern (Fluggeschwindigkeit) |
+| `Num*` | Flugmodus an / aus |
 | `PgUp` / `PgDn` | in langen Listen seitenweise blättern (`↑` / `↓` halten zum Scrollen) |
 
 Seiten: **Spieler** (Gesundheit anzeigen, Gesundheit auffüllen, Gesundheit immer voll, Unverwundbarkeit),
@@ -130,6 +144,15 @@ Seiten: **Spieler** (Gesundheit anzeigen, Gesundheit auffüllen, Gesundheit imme
 speichern / zur gespeicherten Position, 5 Meter vorwärts, 3 Meter nach oben), **Zu einem Ort teleportieren** (7 feste Punkte, 32 benannte Orte), **Welt** (Spielzeit anzeigen, auf 00/06/12/18 Uhr stellen), **Fahrzeug rufen** (319 Fahrzeuge, scrollbare Liste), **Waffe geben** (95 Waffen), **Aufzeichnung** (nummerierte Markierungen 1–10 zum Finden von Natives, siehe den
 [Entwickler-Leitfaden](DEVELOPING.md#discovering-new-natives)) und **Diagnose** (Status des Kerns,
 Native-Zuordnungen neu laden).
+
+Neu in 0.9: **Bewegung** (freie Bewegung / Flugmodus: `W` `A` `S` `D` in Kamerarichtung, `Space` hoch, `Ctrl`
+runter, `Shift` schnell, `Alt` langsam; fliegt auch das Fahrzeug, in dem du sitzt), **Spieler** mit unendlicher
+Ausdauer und Atem, unendlicher Panzerung und unendlicher Munition, **Waffe geben** beginnt mit der
+*Teleport-Waffe* (zielen, klicken: du landest am anvisierten Punkt) und der *Fahrzeug-Waffe* (verschießt das
+zuletzt gerufene Fahrzeug), **Fahrzeug rufen** kann dich in das neue Fahrzeug setzen, und **Spielermodell**
+(experimentell) lässt dich als anderer Ped spielen.
+
+Die Bilder oben entstehen ohne das Spiel mit `tools\preview` (ein Ersatzfenster und eine Ersatz-`ScriptHookVI.dll`).
 
 Ein Eintrag, dessen Natives noch nicht bekannt sind, wird als *nicht zugeordnet* angezeigt und tut nichts. Das
 Menü wird in einem kleinen, für Klicks durchlässigen Fenster über dem Spiel gezeichnet; es ist nur sichtbar,

@@ -44,7 +44,9 @@ Bu, topluluk tarafından yapılmış, erken aşamadaki bir projedir. Lütfen kur
 | Aranma seviyesi: okuma, sıfırlama, "hiç aranma" | Çalışıyor. Seviyeyi yükseltmek (+1 yıldız, 5 yıldız) **deneyseldir**. |
 | Oyun saati | Çalışıyor: saati okuma ve 00:00 / 06:00 / 12:00 / 18:00 yapma. |
 | Araç çıkarma (spawn) | Çalışıyor (oyunda doğrulandı). *Araç çağır* sayfası 930.048.020 oyun sürümündeki 319 araç çeşidinin hepsini listeler ve seçileni 6 m önüne koyar. Oyunun dahili oluşturma isteğini yalnızca bu sürümde geçerli sabit adreslerden kullanır: adresler önce kontrol edilir, başka bir sürümde hiçbir şey istenmez. |
-| Ölümsüzlük | Henüz yok (native'i tespit edilmedi). |
+| Ölümsüzlük, sınırsız dayanıklılık ve nefes, sınırsız zırh, sınırsız mermi | Çalışıyor. Zırh yalnızca bir zırh giyiliyken dolu tutulabilir. Sınırsız mermi şarjörü değil taşınan mermiyi dolu tutar; bu mermi envanterinin parçasıdır, yani kayda yazılır. |
+| Serbest hareket (uçuş modu), ışınlanma silahı, araç silahı | Çalışıyor. Silahlar fareye tepki verir (sağ tuş basılıyken sol tık); gamepad tetiklemez. |
+| Oyuncu modeli | **Deneysel, oyunda henüz doğrulanmadı.** Liste oyunun kendi ped tanımlarından okunur; yalnızca bir kısmının adı bilinir, kalanı etiketleri ve kimliğiyle gösterilir. Başka bir modelle oynarken oyun hangi hikâye karakterinin etkin olduğunu bilmez: kaydetmeden ya da göreve başlamadan önce kendi karakterine dön. |
 | Silah verme | **Oyunun taşıma sınırına kadar çalışıyor** (oyunda doğrulandı). *Silah ver* sayfasında 95 silah var. Oyunun kendi taşıma kuralları yine geçerli (örneğin yalnızca iki uzun silah): dolu bir slot için istenen silah reddedilir ve bunu aşmanın bir yolu henüz bilinmiyor. Araç çıkarma gibi, önce kontrol edilen ve yalnızca 930.048.020 oyun sürümünde çalışan sabit adreslerdeki dahili oyun fonksiyonlarını kullanır. |
 | Script global'leri (`getGlobalPtr`) | Yok; `nullptr` döndürür. |
 
@@ -118,18 +120,39 @@ Her mod, `mods` altında **kendi klasöründe** durur:
 
 ## Trainer (NativeTrainerVI)
 
+<p align="center">
+  <img src="images/menu-main.png" width="250" alt="NativeTrainerVI: main menu">
+  <img src="images/menu-player.png" width="250" alt="NativeTrainerVI: player page">
+  <img src="images/menu-vehicles.png" width="250" alt="NativeTrainerVI: vehicle list">
+</p>
+<p align="center">
+  <img src="images/menu-movement.png" width="250" alt="NativeTrainerVI: movement page">
+  <img src="images/menu-weapons.png" width="250" alt="NativeTrainerVI: weapon list">
+</p>
+
 | Tuş | İşlev |
 | --- | --- |
 | `F4` | menüyü aç / kapat |
 | `Num8` / `Num2` veya `↑` / `↓` | gezin |
 | `Num5` veya `Enter` | seç |
-| `Num0` veya `Backspace` | geri |
+| `Num-`, `Num0` veya `Backspace` | geri |
+| `Num4` / `Num6` veya `←` / `→` | değeri değiştir (uçuş hızı) |
+| `Num*` | uçuş modunu aç / kapat |
 | `PgUp` / `PgDn` | uzun listelerde sayfa yukarı / aşağı (kaydırmak için `↑` / `↓` basılı tut) |
 
 Sayfalar: **Oyuncu** (can bilgisi, canı doldur, canı sürekli dolu tut, ölümsüzlük), **Aranma** (göster,
 sıfırla, hiç aranma, +1 yıldız, 5 yıldız), **Işınlanma** (konumu göster / kaydet / kayıtlı konuma dön,
 5 metre ileri, 3 metre yukarı), **Yere ışınlan** (7 sabit nokta, 32 adlandırılmış yer), **Dünya** (oyun saatini göster, 00/06/12/18 yap), **Araç çağır** (319 araç, kaydırmalı liste), **Silah ver** (95 silah), **Kayıt** (native bulmak için 1–10 numaralı işaretler, bkz. [geliştirici rehberi](DEVELOPING.md#discovering-new-natives)) ve
 **Tanılama** (çekirdek durumu, native eşlemelerini yeniden oku).
+
+0.9 ile gelenler: **Hareket** (serbest hareket / uçuş modu: `W` `A` `S` `D` kameranın yönünde, `Space` yukarı,
+`Ctrl` aşağı, `Shift` hızlı, `Alt` yavaş; içinde oturduğun aracı da uçurur), **Oyuncu** sayfasına sınırsız
+dayanıklılık ve nefes, sınırsız zırh ve sınırsız mermi eklendi, **Silah ver** sayfasının başında *ışınlanma
+silahı* (nişan al, tıkla: nişan aldığın noktaya gidersin) ve *araç silahı* (en son çağırdığın aracı fırlatır)
+var, **Araç çağır** seni yeni araca oturtabilir ve **Oyuncu modeli** (deneysel) başka bir ped olarak oynamanı sağlar.
+
+Yukarıdaki görseller oyun olmadan `tools\preview` ile üretilir (oyunun yerine geçen bir pencere ve sahte bir
+`ScriptHookVI.dll`); menü böylece her dilde denetlenip görüntülenebilir.
 
 Native'leri henüz bilinmeyen bir öğe *eşlenmedi* olarak gösterilir ve hiçbir şey yapmaz. Menü, oyunun
 üzerinde tıklamaları geçiren küçük bir pencerede çizilir; yalnızca oyun penceresi odaktayken görünür.

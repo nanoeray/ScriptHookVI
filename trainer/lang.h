@@ -39,7 +39,7 @@ enum Str {
     // movement and guns
     S_PAGE_MOVE, S_FLY, S_FLY_SPEED, S_TP_GUN, S_VEH_GUN, S_SIT_SPAWNED, S_T_FLY_ON, S_T_FLY_OFF, S_T_NO_AIM,
     // player model
-    S_PAGE_MODEL, S_MODEL_BACK, S_T_MODEL_ON, S_T_MODEL_NO, S_T_MODEL_FAIL, S_T_MODEL_BACK, S_T_MODEL_OWN,
+    S_PAGE_MODEL, S_PAGE_MODEL_PEOPLE, S_PAGE_MODEL_ANIMALS, S_MODEL_LOADING, S_MODEL_BACK, S_T_MODEL_ON, S_T_MODEL_NO, S_T_MODEL_FAIL, S_T_MODEL_BACK, S_T_MODEL_OWN,
     S_INF_STAMINA, S_INF_ARMOR, S_INF_AMMO,
     S_COUNT
 };
@@ -188,6 +188,10 @@ static constexpr StrRow g_strings[] = {
     { S_T_NO_AIM,      { L"Nothing to teleport to there", L"Orada ışınlanacak bir yer yok", L"Dort gibt es kein Ziel zum Teleportieren", L"No hay dónde teletransportarse ahí", L"Там некуда телепортироваться" } },
     // ---------------------------------------------------------------------------------------------- player model
     { S_PAGE_MODEL,    { L"PLAYER MODEL (experimental)", L"OYUNCU MODELİ (deneysel)", L"SPIELERMODELL (experimentell)", L"MODELO DEL JUGADOR (experimental)", L"МОДЕЛЬ ИГРОКА (экспериментально)" } },
+    { S_PAGE_MODEL_PEOPLE,  { L"PLAYER MODEL: PEOPLE", L"OYUNCU MODELİ: İNSANLAR", L"SPIELERMODELL: MENSCHEN", L"MODELO: PERSONAS", L"МОДЕЛЬ: ЛЮДИ" } },
+    { S_PAGE_MODEL_ANIMALS, { L"PLAYER MODEL: ANIMALS", L"OYUNCU MODELİ: HAYVANLAR", L"SPIELERMODELL: TIERE", L"MODELO: ANIMALES", L"МОДЕЛЬ: ЖИВОТНЫЕ" } },
+    { S_MODEL_LOADING, { L"The list is read from the game once you are in the world", L"Liste, oyun dünyasına girince oyundan okunur", L"Die Liste wird aus dem Spiel gelesen, sobald du in der Welt bist",
+                         L"La lista se lee del juego al entrar en el mundo", L"Список читается из игры после входа в мир" } },
     { S_MODEL_BACK,    { L"Back to my own character", L"Kendi karakterime dön", L"Zurück zu meiner Figur", L"Volver a mi personaje", L"Вернуться к своему персонажу" } },
     { S_T_MODEL_ON,    { L"Playing as %s. Go back to your own character before saving or starting a mission.",
                          L"%s olarak oynuyorsun. Kaydetmeden ya da göreve başlamadan önce kendi karakterine dön.",
