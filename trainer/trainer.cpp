@@ -553,15 +553,36 @@ static void DeletePed(Entity* e)
     if (e->valid() && shviNativeExists(kDeleteEntity)) invokeVoid(kDeleteEntity, (UINT64)e);
     *e = { 0, 0 };
 }
+// The story character a ped is (0x072B3FF4 Jason, 0xD058819F Lucia), 0 for any other ped.
+static const UINT64 kPedCharacter = 0xE14D40F7F7B2B95Dull, kPlayerOfPed = 0xC2AFEF69CD5E1C47ull, kCharacterPed = 0xCFF4391AEED220A9ull;
+static UINT32 g_ownChar; static DWORD g_swappedAt;
+static UINT32 CharacterOf(Entity ped)
+{
+    if (!shviNativeExists(kPedCharacter)) return 0;
+    UINT32 c = shviNativeExists(kPlayerOfPed) ? invoke<UINT32>(kPedCharacter, invoke<Entity>(kPlayerOfPed, ped)) : 0;
+    return c ? c : invoke<UINT32>(kPedCharacter, ped);
+}
+// The handle kept from before the switch stops working once the game has moved the player away from that ped,
+// so the own ped is asked for again by its character; the kept handle is only the last resort.
+static Entity OwnPedNow()
+{
+    if (shviNativeExists(kCharacterPed)) {
+        const UINT32 tries[] = { g_ownChar, 0x072B3FF4u, 0xD058819Fu };
+        for (UINT32 c : tries) if (c) { Entity e = invoke<Entity>(kCharacterPed, (DWORD)c); if (e.valid()) return e; if (c == g_ownChar) break; }
+    }
+    return g_ownPed;
+}
 static void BackToOwnPed(bool tell)
 {
-    if (!g_swapped) { if (tell) Toast(T(S_T_MODEL_OWN)); return; }
     Entity now = Player();
-    if (now.valid() && g_ownPed.valid()) { Vector3 v = Coords(now); SetCoords(g_ownPed, v.x, v.y, v.z); }
-    bool ok = SwitchTo(g_ownPed);
-    char line[120]; sprintf(line, "player model: back to own ped -> %d", ok); shviLog(line);
+    if (!g_swapped && (!now.valid() || CharacterOf(now))) { if (tell) Toast(T(S_T_MODEL_OWN)); return; }   // also after a reload of the mod
+    Entity own = OwnPedNow();
+    if (now.valid() && own.valid()) { Vector3 v = Coords(now); SetCoords(own, v.x, v.y, v.z); }
+    bool ok = own.valid() && SwitchTo(own);
+    char line[160]; sprintf(line, "player model: back to own ped (character %08X, ped %llX:%llX) -> %d", g_ownChar, (UINT64)own.type, (UINT64)own.id, ok); shviLog(line);
     if (!ok) { Toast(T(S_T_MODEL_FAIL), 6000); return; }
-    g_swapped = false;
+    g_swapped = false; g_ownPed = own;
+    if (!g_tempPed.valid()) g_tempPed = now;
     DeletePed(&g_tempPed);
     Toast(T(S_T_MODEL_BACK));
 }
@@ -574,22 +595,25 @@ static void ModelTick(Entity ped)
     else if (st == 2 && GetTickCount() - g_pedMade.at > 600) {
         InterlockedExchange(&g_pedMade.state, 0);
         Entity made = g_pedMade.ref, old = g_tempPed;
-        if (!g_swapped) g_ownPed = ped;
+        if (!g_swapped) { g_ownPed = ped; UINT32 c = CharacterOf(ped); if (c) g_ownChar = c; }
         bool ok = SwitchTo(made);
         char line[160]; sprintf(line, "player model: switch to %08X -> %d", g_pedDefs[g_pedIndex].hash, ok); shviLog(line);
         if (ok) {
-            g_swapped = true; g_tempPed = made;
+            g_swapped = true; g_tempPed = made; g_swappedAt = GetTickCount();
             DeletePed(&old);                                // the model played before this one
             swprintf(b, 200, T(S_T_MODEL_ON), g_pedDefs[g_pedIndex].label.c_str()); Toast(b, 12000);
         } else { DeletePed(&made); Toast(T(S_T_MODEL_FAIL), 6000); }
     }
     if (g_swapped) {
         static DWORD last;
-        if (GetTickCount() - last > 250 && N("GET_ENTITY_HEALTH") && N("SET_ENTITY_HEALTH")) {
+        if (GetTickCount() - last > 250 && GetTickCount() - g_swappedAt > 2000 && N("GET_ENTITY_HEALTH") && N("SET_ENTITY_HEALTH")) {
             last = GetTickCount();
-            if (invoke<int>(N("GET_ENTITY_HEALTH"), ped) <= 0) { BackToOwnPed(false); return; }   // the played ped died
-            int hp = invoke<int>(N("GET_ENTITY_HEALTH"), g_ownPed), max = MaxHealth(g_ownPed, hp);  // the waiting own ped must survive
-            if (hp > 0 && hp < max) SetHealth(g_ownPed, max);
+            Entity cur = Player(), own = OwnPedNow();              // not the handles from before the switch
+            if (cur.valid() && invoke<int>(N("GET_ENTITY_HEALTH"), cur) <= 0) { BackToOwnPed(false); return; }   // the played ped died
+            if (own.valid()) {                                     // the waiting own ped must survive
+                int hp = invoke<int>(N("GET_ENTITY_HEALTH"), own), max = MaxHealth(own, hp);
+                if (hp > 0 && hp < max) SetHealth(own, max);
+            }
         }
     }
 }
